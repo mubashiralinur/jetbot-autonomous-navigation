@@ -5,6 +5,7 @@ data:
   seed: 42              # 2026: the thesis code set no seed
 
 train:
+  arch: alexnet         # 2026: mobilenet_v3_small and dinov2_small also work
   epochs: 40
   batch_size: 16
   learning_rate: 0.001
@@ -54,3 +55,7 @@ sim:
   start_distance: 0.80    # minimum distance from start to destination
   hold_time: 1.0          # a trial ends when the robot has stood still this long
   reached_distance: 0.50  # ... and counts as reached within this distance
+
+  # Late stop: after the first moment when the true label is `stop`, the robot drives
+  # further than this before it stands still for `hold_time`, or it touches the destination.
+  late_stop_distance: 0.05

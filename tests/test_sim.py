@@ -5,8 +5,20 @@ import numpy as np
 import pytest
 
 from jetbot_nav.policy import Action
-from jetbot_nav.sim.closed_loop import SimRobot, perfect_decider, run_trial, start_trial
-from jetbot_nav.sim.generate import generate, scene_images
+from jetbot_nav.sim import render as render_module
+from jetbot_nav.sim.closed_loop import (
+    Driver,
+    SimRobot,
+    Trial,
+    clean_stop,
+    perfect_decider,
+    run_side_by_side,
+    run_trials,
+    start_trial,
+    summarize,
+)
+from jetbot_nav.sim.corrupt import CORRUPTIONS
+from jetbot_nav.sim.generate import FINAL_TEST_STREAM, PAINTS, generate, scene_images
 from jetbot_nav.sim.render import render
 from jetbot_nav.sim.scene import (
     Box,
@@ -106,22 +118,117 @@ def test_simulated_robot_turns_left_and_drives_forward():
 
 def always(action):
     probabilities = [float(a is action) for a in (Action.LEFT, Action.FORWARD, Action.STOP)]
-    return lambda scene, pose, rng: (probabilities, None)
+    return lambda trials: ([probabilities] * len(trials), [None] * len(trials))
+
+
+def run_one(index, decide):
+    return run_side_by_side([Trial(CFG, index)], decide)[0]
 
 
 def test_trial_outcomes():
-    assert run_trial(CFG, 0, always(Action.FORWARD))["outcome"] == "collision"
-    assert run_trial(CFG, 0, always(Action.LEFT))["outcome"] == "timeout"
-    assert run_trial(CFG, 0, always(Action.STOP))["outcome"] == "stopped_elsewhere"
+    assert run_one(0, always(Action.FORWARD))["outcome"] == "collision"
+    assert run_one(0, always(Action.LEFT))["outcome"] == "timeout"
+    assert run_one(0, always(Action.STOP))["outcome"] == "stopped_elsewhere"
 
 
 def test_true_labels_reach_some_destinations_without_collisions():
-    outcomes = [run_trial(CFG, i, perfect_decider(CFG))["outcome"] for i in range(6)]
+    results = run_trials(CFG, Driver(), range(6), workers=0)
+    outcomes = [r["outcome"] for r in results]
     assert "collision" not in outcomes
     assert "reached" in outcomes
+    assert not any(r["late_stop"] for r in results)
 
 
 def test_trials_are_repeatable_and_start_free():
     scene, pose, _ = start_trial(CFG, 5)
     assert label_pose(scene, pose, CFG) == "free"
-    assert run_trial(CFG, 5, perfect_decider(CFG)) == run_trial(CFG, 5, perfect_decider(CFG))
+    assert run_one(5, perfect_decider()) == run_one(5, perfect_decider())
+
+
+def test_running_side_by_side_changes_nothing():
+    together = run_trials(CFG, Driver(mistakes=0.05), range(5), workers=0)
+    assert together == [run_one(i, perfect_decider(0.05)) for i in range(5)]
+    assert run_trials(CFG, Driver(mistakes=0.05), range(5), workers=2) == together
+
+
+def approaching(scene, distance):
+    """A trial with the robot this far in front of the destination, facing it."""
+    trial = Trial(CFG, 0)
+    trial.scene = scene
+    trial.robot.pose = Pose(1.6 - 0.05 - CFG.camera_forward - distance, 1.0, 0.0)
+    trial.path = [trial.robot.pose]
+    return trial
+
+
+STOP, FORWARD = [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]
+
+
+def drive(trial, steps_forward):
+    """Drive until the stop is due, then this many more steps, then stop."""
+    while label_pose(trial.scene, trial.robot.pose, CFG) != "stop":
+        trial.step(FORWARD)
+    for _ in range(steps_forward):
+        trial.step(FORWARD)
+    while trial.outcome is None:
+        trial.step(STOP)
+    return trial.result()
+
+
+def test_a_prompt_stop_is_not_late(scene):
+    result = drive(approaching(scene, 0.40), steps_forward=0)
+    assert (result["outcome"], result["late_stop"]) == ("reached", False)
+    assert clean_stop(result)
+    assert result["gap_cm"] == pytest.approx(29, abs=2)
+
+
+def test_stopping_after_more_than_five_centimeters_is_late(scene):
+    result = drive(approaching(scene, 0.40), steps_forward=4)  # about 2 cm per step
+    assert (result["outcome"], result["late_stop"]) == ("reached", True)
+    assert not clean_stop(result)
+
+
+def test_touching_the_destination_is_a_collision_and_a_late_stop(scene):
+    trial = approaching(scene, 0.40)
+    while trial.outcome is None:
+        trial.step(FORWARD)
+    result = trial.result()
+    assert result["outcome"] == "collision"
+    assert result["hit"] == "destination"
+    assert result["late_stop"] is True
+
+
+def test_late_stop_rate_only_counts_trials_with_a_stop_due():
+    row = {"outcome": "timeout", "hit": None, "seconds": 300.0, "gap_cm": 80.0}
+    late = {"outcome": "reached", "hit": None, "seconds": 10.0, "gap_cm": 20.0, "late_stop": True}
+    summary = summarize([{**row, "late_stop": None}, late, {**late, "late_stop": False}])
+    assert (summary["stop_due"], summary["late_stops"]) == (2, 1)
+    assert summary["late_stop_rate"] == 0.5
+    assert summary["clean_stop_rate"] == pytest.approx(1 / 3, abs=1e-4)
+
+
+def test_skipping_pixels_does_not_change_the_image(monkeypatch):
+    poses = [start_trial(CFG, i)[:2] for i in range(4)]
+    fast = [render(s, p, CFG, np.random.default_rng(0)) for s, p in poses]
+    monkeypatch.setattr(render_module, "_pixels_near", lambda rays, *rest: np.arange(len(rays)))
+    slow = [render(s, p, CFG, np.random.default_rng(0)) for s, p in poses]
+    assert all(np.array_equal(a, b) for a, b in zip(fast, slow))
+
+
+def test_final_test_scenes_are_new():
+    old, new = scene_images(CFG, 0), scene_images(CFG, 0, FINAL_TEST_STREAM)
+    assert not np.array_equal(old["free"], new["free"])
+
+
+@pytest.mark.parametrize("paint", PAINTS)
+def test_paint_changes_only_the_obstacles(paint):
+    plain, painted = scene_images(CFG, 1), scene_images(CFG, 1, paint=paint)
+    changed = np.mean([(plain[c] != painted[c]).any(axis=2).mean() for c in plain])
+    assert 0 < changed < 0.5
+
+
+def test_corruptions_keep_the_format_and_change_the_image():
+    image = scene_images(CFG, 2)["free"]
+    for change in CORRUPTIONS.values():
+        changed = change(image, np.random.default_rng(0))
+        assert changed.shape == image.shape and changed.dtype == np.uint8
+        assert not np.array_equal(changed, image)

@@ -69,6 +69,21 @@ def _hit_box(origin, rays, box: Box):
     return t, c * local_x - s * local_y, s * local_x + c * local_y
 
 
+def _pixels_near(rays, cx: float, cy: float, x: float, y: float, reach: float) -> np.ndarray:
+    """Pixels whose ray could pass within `reach` of (x, y) on the floor plan.
+
+    Skipping all other pixels makes drawing several times faster without changing the image.
+    """
+    dx, dy = x - cx, y - cy
+    reach = reach * 1.01 + 1e-4  # a little too many pixels is fine
+    if math.hypot(dx, dy) <= reach:
+        return np.arange(len(rays))
+    ahead = rays[:, 0] * dx + rays[:, 1] * dy
+    aside = rays[:, 0] * dy - rays[:, 1] * dx
+    flat = rays[:, 0] ** 2 + rays[:, 1] ** 2
+    return np.flatnonzero((ahead > 0) & (aside * aside <= reach * reach * flat))
+
+
 def render(scene: Scene, pose: Pose, cfg: SimConfig, rng: np.random.Generator) -> np.ndarray:
     """Return a 224x224 RGB uint8 image. `rng` only adds the pixel noise."""
     look = scene.look
@@ -97,21 +112,25 @@ def render(scene: Scene, pose: Pose, cfg: SimConfig, rng: np.random.Generator) -
         if ahead < -2 * item.radius:  # fully behind the camera
             continue
         if isinstance(item, Box):
-            parts.append((_hit_box(origin, rays, item), item.color))
+            near = _pixels_near(rays, cx, cy, item.x, item.y, item.radius * math.sqrt(2))
+            parts.append((near, _hit_box(origin, rays[near], item), item.color))
         else:
-            parts.append((_hit_cylinder(origin, rays, item, 0.0, item.height), item.color))
+            near = _pixels_near(rays, cx, cy, item.x, item.y, item.radius)
+            hit = _hit_cylinder(origin, rays[near], item, 0.0, item.height)
+            parts.append((near, hit, item.color))
     goal = scene.destination
+    near = _pixels_near(rays, cx, cy, goal.x, goal.y, goal.radius)
     for scale, bottom, top in VASE:
         ring = Cylinder(goal.x, goal.y, goal.radius * scale, goal.height, goal.color)
-        hit = _hit_cylinder(origin, rays, ring, bottom * goal.height, top * goal.height)
-        parts.append((hit, goal.color))
+        hit = _hit_cylinder(origin, rays[near], ring, bottom * goal.height, top * goal.height)
+        parts.append((near, hit, goal.color))
 
     lx, ly = math.cos(look.light_angle), math.sin(look.light_angle)
-    for (t, nx, ny), color in parts:
-        closer = t < depth
+    for near, (t, nx, ny), color in parts:
+        closer = t < depth[near]
         shade = 0.85 + 0.35 * (nx[closer] * lx + ny[closer] * ly)
-        image[closer] = shade[:, None] * np.array(color, dtype=np.float32)
-        depth = np.where(closer, t, depth)
+        image[near[closer]] = shade[:, None] * np.array(color, dtype=np.float32)
+        depth[near[closer]] = t[closer]
 
     image = image * look.brightness * np.array(look.tint, dtype=np.float32)
     image = image + look.noise * rng.standard_normal(image.shape, dtype=np.float32)

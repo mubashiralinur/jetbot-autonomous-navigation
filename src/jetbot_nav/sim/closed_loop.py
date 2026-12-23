@@ -7,6 +7,10 @@ moves the robot. A trial ends in one of four ways:
     collision:          the robot touched an obstacle, the destination or the arena border
     stopped_elsewhere:  the robot stood still for `hold_time` anywhere else
     timeout:            none of these happened within `time_limit`
+
+A stop is late if the robot drives more than `late_stop_distance` after the first moment
+when it should have stopped, or touches the destination. This includes robots that drive
+past the destination.
 """
 
 from __future__ import annotations
@@ -14,17 +18,19 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import multiprocessing
 from collections import Counter
-from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import torch
 from PIL import Image, ImageDraw
+from torch import nn
 
-from ..model import image_to_tensor, load_checkpoint, predict_probabilities
-from ..policy import CLASS_NAMES, Action, apply_action, choose_action
+from ..model import IMAGENET_MEAN, IMAGENET_STD, load_checkpoint, predict_probabilities
+from ..policy import CLASS_NAMES, Action, SafePolicy, apply_action, choose_action
 from .generate import TRIAL_STREAM
 from .render import render
 from .scene import (
@@ -39,9 +45,6 @@ from .scene import (
 )
 
 OUTCOMES = ("reached", "collision", "stopped_elsewhere", "timeout")
-# Takes the scene, the robot's pose and a random generator for camera noise. Returns the
-# class probabilities and the camera image, or None if no image was needed.
-Decide = Callable[[Scene, Pose, np.random.Generator], tuple[list[float], np.ndarray | None]]
 
 
 class SimRobot:
@@ -68,9 +71,11 @@ class SimRobot:
         self.pose = Pose(x, y, self.pose.heading + self.turning * seconds * scale + drift)
 
 
-def start_trial(cfg: SimConfig, index: int) -> tuple[Scene, Pose, np.random.Generator]:
+def start_trial(
+    cfg: SimConfig, index: int, stream: int = TRIAL_STREAM
+) -> tuple[Scene, Pose, np.random.Generator]:
     """Layout number `index`: a new scene and a free start pose away from the destination."""
-    rng = np.random.default_rng([cfg.seed, TRIAL_STREAM, index])
+    rng = np.random.default_rng([cfg.seed, stream, index])
     while True:
         scene = random_scene(cfg, rng)
         for _ in range(1000):
@@ -80,95 +85,232 @@ def start_trial(cfg: SimConfig, index: int) -> tuple[Scene, Pose, np.random.Gene
                 return scene, pose, rng
 
 
-def run_trial(cfg: SimConfig, index: int, decide: Decide, frames: list | None = None) -> dict:
-    """Run one layout. If `frames` is a list, pictures of every step are added to it."""
-    scene, pose, rng = start_trial(cfg, index)
-    robot = SimRobot(pose, cfg, rng)
-    dt = 1 / cfg.decision_rate
-    path, still = [pose], 0
-    outcome, steps = "timeout", int(cfg.time_limit * cfg.decision_rate)
-    for step in range(1, steps + 1):  # noqa: B007 (the last step is reported)
-        probabilities, image = decide(scene, robot.pose, rng)
-        action = choose_action(probabilities)
-        apply_action(robot, action)
-        robot.advance(dt)
-        path.append(robot.pose)
-        if frames is not None and image is not None:
-            frames.append(draw_frame(scene, cfg, path, image, action))
+class Trial:
+    """One layout, moved forward one decision at a time."""
 
-        still = still + 1 if action is Action.STOP else 0
-        if scene.clearance(robot.pose.x, robot.pose.y) < cfg.robot_radius:
-            outcome = "collision"
-            break
-        if still * dt >= cfg.hold_time:
-            distance, _ = destination_view(scene, robot.pose, cfg)
-            outcome = "reached" if distance <= cfg.reached_distance else "stopped_elsewhere"
-            break
-    return {"layout": index, "outcome": outcome, "seconds": round(step * dt, 1)}
+    def __init__(
+        self,
+        cfg: SimConfig,
+        index: int,
+        policy: Callable[[Sequence[float]], Action] = choose_action,
+        stream: int = TRIAL_STREAM,
+    ) -> None:
+        self.cfg, self.index, self.policy = cfg, index, policy
+        self.scene, pose, self.rng = start_trial(cfg, index, stream)
+        self.robot = SimRobot(pose, cfg, self.rng)
+        self.path = [pose]
+        self.still = 0
+        self.outcome: str | None = None
+        self.hit: str | None = None
+        self.past_due: float | None = None  # meters driven since the robot should have stopped
+
+    def step(self, probabilities: Sequence[float]) -> Action:
+        """Apply one decision and move the robot."""
+        cfg, scene, dt = self.cfg, self.scene, 1 / self.cfg.decision_rate
+        before = self.robot.pose
+        if self.past_due is None and label_pose(scene, before, cfg) == "stop":
+            self.past_due = 0.0
+        action = self.policy(probabilities)
+        apply_action(self.robot, action)
+        self.robot.advance(dt)
+        pose = self.robot.pose
+        self.path.append(pose)
+        if self.past_due is not None:
+            self.past_due += math.hypot(pose.x - before.x, pose.y - before.y)
+
+        self.still = self.still + 1 if action is Action.STOP else 0
+        if scene.clearance(pose.x, pose.y) < cfg.robot_radius:
+            self.outcome, self.hit = "collision", self._touched(pose)
+        elif self.still * dt >= cfg.hold_time:
+            close = destination_view(scene, pose, cfg)[0] <= cfg.reached_distance
+            self.outcome = "reached" if close else "stopped_elsewhere"
+        elif len(self.path) > int(cfg.time_limit * cfg.decision_rate):
+            self.outcome = "timeout"
+        return action
+
+    def _touched(self, pose: Pose) -> str:
+        if self.scene.destination.distance(pose.x, pose.y) < self.cfg.robot_radius:
+            return "destination"
+        if any(o.distance(pose.x, pose.y) < self.cfg.robot_radius for o in self.scene.obstacles):
+            return "obstacle"
+        return "edge"
+
+    def result(self) -> dict:
+        late = None  # the robot was never in a place where it should have stopped
+        if self.past_due is not None:
+            late = self.past_due > self.cfg.late_stop_distance or self.hit == "destination"
+        gap = destination_view(self.scene, self.robot.pose, self.cfg)[0]
+        return {
+            "layout": self.index,
+            "outcome": self.outcome,
+            "seconds": round((len(self.path) - 1) / self.cfg.decision_rate, 1),
+            "hit": self.hit,
+            "late_stop": late,
+            "gap_cm": round(gap * 100, 1),
+        }
 
 
-def model_decider(cfg: SimConfig, checkpoint: str) -> Decide:
-    """Renders the camera image and classifies it."""
-    model, _ = load_checkpoint(checkpoint)
+# Takes the running trials. Returns the class probabilities and the camera image for each of
+# them, or None instead of an image if none was needed.
+Decide = Callable[[list[Trial]], tuple[list[list[float]], list[np.ndarray | None]]]
 
-    def decide(scene: Scene, pose: Pose, rng: np.random.Generator):
-        image = render(scene, pose, cfg, rng)
-        return predict_probabilities(model, image_to_tensor(image))[0], image
+
+def run_side_by_side(trials: list[Trial], decide: Decide, frames: list | None = None) -> list[dict]:
+    """Run trials until all have ended. If `frames` is a list, pictures of trial 1 are added."""
+    running = list(trials)
+    while running:
+        for trial, probabilities, image in zip(running, *decide(running)):
+            action = trial.step(probabilities)
+            if frames is not None and image is not None and trial is trials[0]:
+                frames.append(draw_frame(trial.scene, trial.cfg, trial.path, image, action))
+        running = [t for t in running if t.outcome is None]
+    return [t.result() for t in trials]
+
+
+def draw_images(trials: list[Trial]) -> list[np.ndarray]:
+    return [render(t.scene, t.robot.pose, t.cfg, t.rng) for t in trials]
+
+
+def classify(model: nn.Module, images: Sequence[np.ndarray], dropout: bool) -> list[list[float]]:
+    """Like `image_to_tensor` and `predict_probabilities`, but for many images at once."""
+    device = next(model.parameters()).device
+    batch = torch.from_numpy(np.asarray(images)).to(device).permute(0, 3, 1, 2).float() / 255
+    mean = torch.tensor(IMAGENET_MEAN, device=device).view(3, 1, 1)
+    std = torch.tensor(IMAGENET_STD, device=device).view(3, 1, 1)
+    return predict_probabilities(model, (batch - mean) / std, dropout)
+
+
+def model_decider(checkpoint: str, device: str = "cpu", dropout: bool = False) -> Decide:
+    """Renders the camera images and classifies them."""
+    model, _ = load_checkpoint(checkpoint, device)
+
+    def decide(trials: list[Trial]):
+        images = draw_images(trials)
+        return classify(model, images, dropout), images
 
     return decide
 
 
-def perfect_decider(cfg: SimConfig, mistakes: float = 0.0) -> Decide:
+def perfect_decider(mistakes: float = 0.0) -> Decide:
     """Uses the true geometric label instead of a model, to test the driving rule alone.
 
     `mistakes` is the share of decisions in which `blocked` and `free` are swapped.
     """
     swap = {"blocked": "free", "free": "blocked", "stop": "stop"}
 
-    def decide(scene: Scene, pose: Pose, rng: np.random.Generator):
-        label = label_pose(scene, pose, cfg)
-        if mistakes and rng.random() < mistakes:
-            label = swap[label]
-        return [float(name == label) for name in CLASS_NAMES], None
+    def label(trial: Trial) -> list[float]:
+        name = label_pose(trial.scene, trial.robot.pose, trial.cfg)
+        if mistakes and trial.rng.random() < mistakes:
+            name = swap[name]
+        return [float(c == name) for c in CLASS_NAMES]
 
-    return decide
-
-
-_worker: dict = {}
+    return lambda trials: ([label(t) for t in trials], [None] * len(trials))
 
 
-def _start_worker(cfg: SimConfig, checkpoint: str | None, mistakes: float) -> None:
-    torch.set_num_threads(1)
-    _worker["cfg"] = cfg
-    _worker["decide"] = (
-        model_decider(cfg, checkpoint) if checkpoint else perfect_decider(cfg, mistakes)
-    )
+@dataclass(frozen=True)
+class Driver:
+    """What decides during a run. Without a checkpoint, the true labels are used."""
+
+    checkpoint: str | None = None
+    dropout: bool = False  # leave dropout on while driving, as in 2022
+    mistakes: float = 0.0
+    device: str = "cpu"
+    safe_rule: dict = field(default_factory=dict)  # settings of SafePolicy; empty: original rule
+
+    def policy(self) -> Callable[[Sequence[float]], Action]:
+        return SafePolicy(**self.safe_rule) if self.safe_rule else choose_action
 
 
-def _run_in_worker(index: int) -> dict:
-    return run_trial(_worker["cfg"], index, _worker["decide"])
+def _simulate(connection, cfg: SimConfig, driver: Driver, layouts: list[int], stream: int) -> None:
+    """Worker process: draw images and move robots. The main process runs the network."""
+
+    def ask_main_process(trials: list[Trial]):
+        images = draw_images(trials)
+        connection.send(("images", np.stack(images)))
+        return connection.recv(), images
+
+    decide = ask_main_process if driver.checkpoint else perfect_decider(driver.mistakes)
+    trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
+    connection.send(("results", run_side_by_side(trials, decide)))
 
 
 def run_trials(
-    cfg: SimConfig, checkpoint: str | None, trials: int, workers: int, mistakes: float = 0.0
-) -> dict:
-    """Run layouts 0 to trials-1. `checkpoint=None` uses the true labels."""
-    setup = (cfg, checkpoint, mistakes)
-    with ProcessPoolExecutor(workers, initializer=_start_worker, initargs=setup) as pool:
-        results = []
-        for result in pool.map(_run_in_worker, range(trials)):
-            results.append(result)
-            if len(results) % 20 == 0:
-                print(f"{len(results)} of {trials} layouts done", flush=True)
+    cfg: SimConfig,
+    driver: Driver,
+    layouts: Sequence[int],
+    workers: int = 4,
+    stream: int = TRIAL_STREAM,
+    seed: int = 0,
+) -> list[dict]:
+    """Run the given layout numbers and return one result per layout, in the same order.
+
+    All layouts advance side by side, so that their images are classified in one batch.
+    `seed` only matters when dropout is left on. `workers=0` runs everything in this process,
+    which is slower but starts at once.
+    """
+    torch.manual_seed(seed)
+    if workers < 1:
+        decide = perfect_decider(driver.mistakes)
+        if driver.checkpoint:
+            decide = model_decider(driver.checkpoint, driver.device, driver.dropout)
+        trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
+        return run_side_by_side(trials, decide)
+    model = load_checkpoint(driver.checkpoint, driver.device)[0] if driver.checkpoint else None
+    context = multiprocessing.get_context("spawn")
+    active, results = [], {}
+    for k in range(min(workers, len(layouts))):
+        ours, theirs = context.Pipe()
+        part = list(layouts[k::workers])
+        job = (theirs, cfg, driver, part, stream)
+        context.Process(target=_simulate, args=job, daemon=True).start()
+        theirs.close()  # so that a crashed worker raises an error here instead of hanging
+        active.append(ours)
+
+    while active:
+        waiting, batches = [], []
+        for connection in active:
+            kind, content = connection.recv()
+            if kind == "results":
+                results.update({r["layout"]: r for r in content})
+            else:
+                waiting.append(connection)
+                batches.append(content)
+        if waiting:
+            answers = classify(model, np.concatenate(batches), driver.dropout)
+            for connection, batch in zip(waiting, batches):
+                connection.send(answers[: len(batch)])
+                answers = answers[len(batch) :]
+        active = waiting
+    return [results[index] for index in layouts]
+
+
+def clean_stop(result: dict) -> bool:
+    """Reached the destination without a collision and without stopping late."""
+    return result["outcome"] == "reached" and not result["late_stop"]
+
+
+def summarize(results: list[dict]) -> dict:
+    """Counts and rates. The late-stop rate covers trials in which a stop was due."""
+    trials = len(results)
     counts = Counter(r["outcome"] for r in results)
-    reached = [r["seconds"] for r in results if r["outcome"] == "reached"]
+    reached = [r for r in results if r["outcome"] == "reached"]
+    due = [r for r in results if r["late_stop"] is not None]
+    late = sum(r["late_stop"] for r in due)
     return {
-        "decisions": "trained model" if checkpoint else f"true labels, {mistakes:.0%} mistakes",
         "trials": trials,
         "counts": {name: counts[name] for name in OUTCOMES},
         "rates": {name: round(counts[name] / trials, 4) for name in OUTCOMES},
-        "median_seconds_when_reached": round(float(np.median(reached)), 1) if reached else None,
-        "layouts": results,
+        "collisions_with": dict(Counter(r["hit"] for r in results if r["hit"])),
+        "clean_stop_rate": round(sum(clean_stop(r) for r in results) / trials, 4),
+        "stop_due": len(due),
+        "late_stops": late,
+        "late_stop_rate": round(late / len(due), 4) if due else None,
+        "median_seconds_when_reached": round(float(np.median([r["seconds"] for r in reached])), 1)
+        if reached
+        else None,
+        "median_gap_cm_when_reached": round(float(np.median([r["gap_cm"] for r in reached])), 1)
+        if reached
+        else None,
     }
 
 
@@ -221,18 +363,14 @@ def draw_frame(
     return canvas
 
 
-def save_gif(
-    cfg: SimConfig, checkpoint: str, results: list[dict], path: str, frames: int = 70
-) -> dict:
-    """Replay the first layout that reached the destination (or layout 0) as a GIF."""
-    chosen = next((r for r in results if r["outcome"] == "reached"), results[0])
-    torch.set_num_threads(1)
+def save_gif(cfg: SimConfig, trial: Trial, decide: Decide, path: str, frames: int = 70) -> dict:
+    """Run one trial and save it as a GIF."""
     pictures: list[Image.Image] = []
-    replay = run_trial(cfg, chosen["layout"], model_decider(cfg, checkpoint), pictures)
+    result = run_side_by_side([trial], decide, pictures)[0]
     keep = pictures[:: math.ceil(len(pictures) / frames)] + pictures[-1:]
     small = [p.quantize(96, Image.Quantize.MAXCOVERAGE) for p in keep]  # keeps the small red dot
     small[0].save(path, save_all=True, append_images=small[1:], duration=120, loop=0)
-    return replay
+    return result
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -250,24 +388,34 @@ def main(argv: list[str] | None = None) -> None:
         default=0.0,
         help="with --true-labels: share of decisions that swap blocked and free",
     )
+    parser.add_argument("--dropout", action="store_true", help="leave dropout on, as in 2022")
+    parser.add_argument("--device", default="cpu", help="cpu, cuda or mps")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--trials", type=int, help="override the number of trials in the config")
     parser.add_argument("--workers", type=int, default=4, help="parallel processes")
     parser.add_argument("--output", help="write all results to this JSON file")
-    parser.add_argument("--gif", help="save one example trial to this GIF file")
+    parser.add_argument("--gif", help="save the first trial that reached the destination")
     args = parser.parse_args(argv)
 
     cfg = SimConfig.load(args.config)
-    trials = args.trials or cfg.trials
-    results = run_trials(cfg, args.checkpoint, trials, args.workers, args.mistakes)
-    print(f"SIMULATION, decisions from: {results['decisions']}, {results['trials']} new layouts")
+    driver = Driver(args.checkpoint, args.dropout, args.mistakes, args.device)
+    layouts = range(args.trials or cfg.trials)
+    results = run_trials(cfg, driver, layouts, args.workers)
+    summary = summarize(results)
+    decisions = "trained model" if args.checkpoint else f"true labels, {args.mistakes:.0%} mistakes"
+    print(f"SIMULATION, decisions from: {decisions}, {len(results)} new layouts")
     for name in OUTCOMES:
-        print(f"{name:<18} {results['counts'][name]:>4}  {results['rates'][name]:.1%}")
-    print(f"median time when reached: {results['median_seconds_when_reached']} s")
+        print(f"{name:<18} {summary['counts'][name]:>4}  {summary['rates'][name]:.1%}")
+    print(f"late stops: {summary['late_stops']} of {summary['stop_due']} trials with a stop due")
+    print(f"median time when reached: {summary['median_seconds_when_reached']} s")
     if args.output:
-        Path(args.output).write_text(json.dumps(results, indent=1) + "\n")
+        text = json.dumps({"decisions": decisions, **summary, "layouts": results}, indent=1)
+        Path(args.output).write_text(text + "\n")
     if args.gif and args.checkpoint:
-        replay = save_gif(cfg, args.checkpoint, results["layouts"], args.gif)
+        reached = [r["layout"] for r in results if r["outcome"] == "reached"]
+        trial = Trial(cfg, reached[0] if reached else 0, driver.policy())
+        decide = model_decider(args.checkpoint, args.device, args.dropout)
+        replay = save_gif(cfg, trial, decide, args.gif)
         print(f"GIF: layout {replay['layout']}, {replay['outcome']}, {replay['seconds']} s")
 
 

@@ -47,6 +47,7 @@ class SimConfig:
     start_distance: float
     hold_time: float
     reached_distance: float
+    late_stop_distance: float
 
     @classmethod
     def load(cls, path: str | Path) -> SimConfig:

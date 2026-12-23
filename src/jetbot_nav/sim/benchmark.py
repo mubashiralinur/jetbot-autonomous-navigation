@@ -1,0 +1,458 @@
+"""Reproduce every 2026 result with one command.
+
+Trains three networks with three seeds, tunes the careful rule, runs the investigation and
+the comparison on new layouts, tests robustness and export, then writes the figures and the
+README table. Every step saves its result, so an interrupted run continues where it stopped.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import torch
+import yaml
+
+from ..data import SplitDataset, load_folder, load_split, make_loader
+from ..evaluate import compute_metrics
+from ..export import compare, cpu_name, latency_ms, torch_predictor
+from ..model import image_to_tensor, load_checkpoint
+from ..policy import CLASS_NAMES
+from ..train import load_config, train
+from .closed_loop import Driver, clean_stop, run_trials, summarize
+from .corrupt import CORRUPTIONS
+from .generate import (
+    DATASET_STREAM,
+    FINAL_TEST_STREAM,
+    FINAL_TRIAL_STREAM,
+    TRIAL_STREAM,
+    generate,
+)
+from .scene import SimConfig
+
+BASELINE = "alexnet"
+QUICK = {
+    "seeds": [42],
+    "models": {"alexnet": [0.001], "mobilenet_v3_small": [0.001]},
+    "test_scenes": 3,
+    "layouts_per_seed": 3,
+    "development_layouts": 2,
+    "safe_rule": {"window": [1], "forward_threshold": [0.5]},
+    "latency_repeats": 5,
+}
+
+
+def network_scores(model: torch.nn.Module, images: list[np.ndarray]) -> torch.Tensor:
+    """Raw scores before softmax, one row per image."""
+    device = next(model.parameters()).device
+    model.eval()
+    parts = []
+    with torch.no_grad():
+        for i in range(0, len(images), 64):
+            batch = torch.cat([image_to_tensor(image) for image in images[i : i + 64]])
+            parts.append(model(batch.to(device)).cpu())
+    return torch.cat(parts)
+
+
+def fit_temperature(scores: torch.Tensor, labels: torch.Tensor) -> float:
+    """The temperature with the lowest cross-entropy on validation images."""
+    options = np.geomspace(0.25, 8, 201)
+    losses = [float(torch.nn.functional.cross_entropy(scores / t, labels)) for t in options]
+    return round(float(options[int(np.argmin(losses))]), 3)
+
+
+def calibration_error(scores: torch.Tensor, labels: torch.Tensor, bins: int = 10) -> float:
+    """Expected calibration error: the average gap between confidence and accuracy."""
+    confidence, predicted = torch.softmax(scores, dim=1).max(dim=1)
+    correct = (predicted == labels).float()
+    bucket = (confidence * bins).long().clamp(max=bins - 1)
+    gaps = [
+        (bucket == b).float().mean()
+        * (confidence[bucket == b].mean() - correct[bucket == b].mean())
+        for b in bucket.unique()
+    ]
+    return round(float(torch.stack(gaps).abs().sum()), 4)
+
+
+def rate_intervals(results: list[dict], samples: int = 2000) -> dict:
+    """95% bootstrap intervals of the collision, late-stop and clean-stop rates."""
+    return {name: _interval(rate, [results], samples) for name, rate in RATES.items()}
+
+
+def change_intervals(before: list[dict], after: list[dict], samples: int = 2000) -> dict:
+    """Change in each rate, with a 95% interval. Both runs must use the same layouts and seeds."""
+    assert [r["layout"] for r in before] == [r["layout"] for r in after]
+    return {
+        name: {
+            "change": round(rate(after) - rate(before), 4),
+            "interval": _interval(lambda a, b, f=rate: f(b) - f(a), [before, after], samples),
+        }
+        for name, rate in RATES.items()
+    }
+
+
+def _late_rate(results: list[dict]) -> float:
+    due = [r["late_stop"] for r in results if r["late_stop"] is not None]
+    return sum(due) / len(due) if due else 0.0
+
+
+RATES: dict[str, Callable] = {
+    "collision": lambda rs: sum(r["outcome"] == "collision" for r in rs) / len(rs),
+    "late_stop": _late_rate,
+    "clean_stop": lambda rs: sum(clean_stop(r) for r in rs) / len(rs),
+}
+
+
+def _interval(statistic: Callable, runs: list[list[dict]], samples: int) -> list[float]:
+    rng = np.random.default_rng(0)
+    n = len(runs[0])
+    values = []
+    for _ in range(samples):
+        pick = rng.integers(0, n, n)
+        values.append(statistic(*[[run[i] for i in pick] for run in runs]))
+    return [round(float(v), 4) for v in np.percentile(values, [2.5, 97.5])]
+
+
+class Benchmark:
+    def __init__(
+        self, settings: dict, defaults: dict, cfg: SimConfig, work: Path, out: Path, device, workers
+    ) -> None:
+        self.settings, self.defaults, self.cfg = settings, defaults, cfg
+        self.work, self.out, self.device, self.workers = work, out, device, workers
+        self.seeds = settings["seeds"]
+
+    def saved(self, name: str, compute: Callable[[], dict]) -> dict:
+        """Load a finished step, or compute and save it."""
+        path = self.out / f"{name}.json"
+        if not path.exists():
+            print(f"--- {name}", flush=True)
+            result = compute()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, indent=1) + "\n")
+        return json.loads(path.read_text())
+
+    # Data
+
+    def dataset(self, name: str, scenes: int, stream: int, paint: str | None = None) -> Path:
+        path = self.work / "data" / name
+        if not (path / "done").exists():
+            generate(path, self.cfg, scenes, stream, paint)
+            (path / "done").touch()
+        return path
+
+    def training_data(self) -> Path:
+        return self.dataset("train", self.cfg.scenes, DATASET_STREAM)
+
+    def test_data(self, paint: str | None = None) -> Path:
+        name = f"test_{paint}" if paint else "test"
+        return self.dataset(name, self.settings["test_scenes"], FINAL_TEST_STREAM, paint)
+
+    @staticmethod
+    def images(folder, indices=None) -> tuple[list[np.ndarray], torch.Tensor]:
+        indices = range(len(folder)) if indices is None else indices
+        pairs = SplitDataset(folder, indices, np.array)
+        images, labels = zip(*[pairs[i] for i in range(len(pairs))])
+        return list(images), torch.tensor(labels)
+
+    # Training
+
+    def folder(self, arch: str, rate: float, seed: int) -> Path:
+        return self.work / f"{arch}_lr{rate}_seed{seed}"
+
+    def fit(self, arch: str, rate: float, seed: int) -> dict:
+        out = self.folder(arch, rate, seed)
+        if not (out / "metrics.json").exists():
+            print(f"--- training {arch}, learning rate {rate}, seed {seed}", flush=True)
+            config = copy.deepcopy(self.defaults)
+            config["train"].update(arch=arch, learning_rate=rate, seed=seed)
+            train(str(self.training_data()), str(out), config, self.device)
+        return json.loads((out / "metrics.json").read_text())
+
+    def training(self) -> dict:
+        def compute() -> dict:
+            result = {}
+            for arch, rates in self.settings["models"].items():
+                tried = {r: self.fit(arch, r, self.seeds[0])["val_accuracy"] for r in rates}
+                best = max(sorted(tried), key=lambda r: tried[r])  # a tie goes to the lowest rate
+                runs = {
+                    str(seed): self.fit(arch, best, seed)["val_accuracy"] for seed in self.seeds
+                }
+                result[arch] = {
+                    "learning_rate": best,
+                    "validation_accuracy_tried": {str(r): v for r, v in tried.items()},
+                    "validation_accuracy": runs,
+                    "mean_validation_accuracy": round(float(np.mean(list(runs.values()))), 4),
+                }
+            return result
+
+        return self.saved("training", compute)
+
+    def checkpoint(self, arch: str, seed: int) -> str:
+        rate = self.training()[arch]["learning_rate"]
+        return str(self.folder(arch, rate, seed) / "best_model.pth")
+
+    def newer_model(self) -> str:
+        """The 2026 network with the best mean validation accuracy."""
+        rows = {a: r["mean_validation_accuracy"] for a, r in self.training().items()}
+        return max((a for a in rows if a != BASELINE), key=lambda a: rows[a])
+
+    # Images
+
+    def classification(self) -> dict:
+        def compute() -> dict:
+            result = {}
+            train_folder = load_folder(self.training_data())
+            images, labels = self.images(load_folder(self.test_data()))
+            for arch in self.settings["models"]:
+                result[arch] = {}
+                for seed in self.seeds:
+                    path = self.checkpoint(arch, seed)
+                    model, _ = load_checkpoint(path, self.device)
+                    split = load_split(Path(path).with_name("split.json"), train_folder, "val")
+                    val_images, val_labels = self.images(train_folder, split)
+                    temperature = fit_temperature(network_scores(model, val_images), val_labels)
+                    scores = network_scores(model, images)
+                    result[arch][str(seed)] = {
+                        **compute_metrics(scores.argmax(dim=1), labels),
+                        "temperature": temperature,
+                        "calibration_error": calibration_error(scores, labels),
+                        "calibration_error_after": calibration_error(scores / temperature, labels),
+                    }
+            return result
+
+        return self.saved("classification", compute)
+
+    def robustness(self) -> dict:
+        def compute() -> dict:
+            clean, labels = self.images(load_folder(self.test_data()))
+            sets = {"unchanged": clean}
+            for name, change in CORRUPTIONS.items():
+                rng = np.random.default_rng([self.cfg.seed, 5])
+                sets[name] = [change(image, rng) for image in clean]
+            for paint in ("bright", "red"):
+                sets[f"{paint} obstacles"] = self.images(load_folder(self.test_data(paint)))[0]
+            result = {}
+            for arch in self.settings["models"]:
+                result[arch] = {name: {} for name in sets}
+                for seed in self.seeds:
+                    model, _ = load_checkpoint(self.checkpoint(arch, seed), self.device)
+                    for name, images in sets.items():
+                        choice = network_scores(model, images).argmax(dim=1)
+                        metrics = compute_metrics(choice, labels)
+                        kept = ("accuracy", "macro_f1", "confusion_matrix")
+                        result[arch][name][str(seed)] = {k: metrics[k] for k in kept}
+            return result
+
+        return self.saved("robustness", compute)
+
+    # Driving
+
+    def drive(self, name: str, driver: Driver, seed: int) -> list[dict]:
+        """One block of new layouts per seed. Every condition uses the same blocks."""
+        n = self.settings["layouts_per_seed"]
+        start = self.seeds.index(seed) * n
+
+        def compute() -> dict:
+            results = run_trials(
+                self.cfg, driver, range(start, start + n), self.workers, FINAL_TRIAL_STREAM, seed
+            )
+            return {"condition": name, "seed": seed, **summarize(results), "layouts": results}
+
+        return self.saved(f"driving/{name}_seed{seed}", compute)["layouts"]
+
+    def safe_rule(self) -> dict:
+        """Tune the careful rule with the first seed on development layouts."""
+
+        def compute() -> dict:
+            arch, seed = self.newer_model(), self.seeds[0]
+            temperature = self.classification()[arch][str(seed)]["temperature"]
+            layouts = range(self.settings["development_layouts"])
+            grid = self.settings["safe_rule"]
+            tried = []
+            for window in grid["window"]:
+                for threshold in grid["forward_threshold"]:
+                    rule = {"window": window, "forward_threshold": threshold}
+                    driver = Driver(
+                        self.checkpoint(arch, seed),
+                        device=self.device,
+                        safe_rule={**rule, "temperature": temperature},
+                    )
+                    results = run_trials(self.cfg, driver, layouts, self.workers, TRIAL_STREAM)
+                    tried.append({**rule, **summarize(results)})
+                    print(rule, "clean stops", tried[-1]["clean_stop_rate"], flush=True)
+            best = max(tried, key=lambda row: row["clean_stop_rate"])
+            chosen = {k: best[k] for k in ("window", "forward_threshold")}
+            return {"arch": arch, "chosen": chosen, "tried": tried}
+
+        return self.saved("safe_rule", compute)
+
+    def driving(self) -> dict:
+        """Run all conditions and return the results of all seeds together."""
+        newer, rule = self.newer_model(), self.safe_rule()["chosen"]
+        runs: dict[str, list[dict]] = {}
+        for arch in self.settings["models"]:
+            runs[arch] = []
+        runs.update({f"{BASELINE}_dropout": [], f"{newer}_careful": [], "true_labels": []})
+        for seed in self.seeds:
+            for arch in self.settings["models"]:
+                driver = Driver(self.checkpoint(arch, seed), device=self.device)
+                runs[arch] += self.drive(arch, driver, seed)
+            driver = Driver(self.checkpoint(BASELINE, seed), dropout=True, device=self.device)
+            runs[f"{BASELINE}_dropout"] += self.drive(f"{BASELINE}_dropout", driver, seed)
+            temperature = self.classification()[newer][str(seed)]["temperature"]
+            careful = {**rule, "temperature": temperature}
+            driver = Driver(self.checkpoint(newer, seed), device=self.device, safe_rule=careful)
+            runs[f"{newer}_careful"] += self.drive(f"{newer}_careful", driver, seed)
+            runs["true_labels"] += self.drive("true_labels", Driver(), seed)
+        return runs
+
+    # Deployment
+
+    def deployment(self) -> dict:
+        def compute() -> dict:
+            result = {"cpu": cpu_name(), "threads": torch.get_num_threads(), "models": {}}
+            seed, repeats = self.seeds[0], self.settings["latency_repeats"]
+            for arch in self.settings["models"]:
+                path = Path(self.checkpoint(arch, seed))
+                model, _ = load_checkpoint(str(path))
+                result["models"][arch] = {
+                    "parameters": sum(p.numel() for p in model.parameters()),
+                    "file_mb": round(path.stat().st_size / 1e6, 1),
+                    **latency_ms(torch_predictor(model), repeats),
+                }
+            path = self.checkpoint(self.settings["export"], seed)
+            train_folder, test_folder = (
+                load_folder(self.training_data()),
+                load_folder(self.test_data()),
+            )
+            split = load_split(Path(path).with_name("split.json"), train_folder, "train")
+            step = max(1, len(split) // 100)  # about 100 training images to find the value ranges
+            batches = [
+                list(make_loader(folder, indices, training=False))
+                for folder, indices in (
+                    (train_folder, split[::step]),
+                    (test_folder, range(len(test_folder))),
+                )
+            ]
+            result["export"] = compare(path, str(self.work / "export"), *batches, repeats)
+            return result
+
+        return self.saved("deployment", compute)
+
+    # Summary
+
+    def summary(self) -> dict:
+        def spread(values: list[float]) -> dict:
+            return {
+                "mean": round(float(np.mean(values)), 4),
+                "min": round(min(values), 4),
+                "max": round(max(values), 4),
+            }
+
+        training, classes, runs = self.training(), self.classification(), self.driving()
+        deploy, robust, newer = self.deployment(), self.robustness(), self.newer_model()
+        n = self.settings["layouts_per_seed"]
+        driving = {}
+        for name, results in runs.items():
+            blocks = [results[i : i + n] for i in range(0, len(results), n)]
+            driving[name] = {
+                **summarize(results),
+                "intervals": rate_intervals(results),
+                "by_seed": {
+                    rate: spread([f(block) for block in blocks]) for rate, f in RATES.items()
+                },
+            }
+        steps = [f"{BASELINE}_dropout", BASELINE, newer, f"{newer}_careful"]
+        result = {
+            "note": "Computer-generated images and simulated driving, added in 2026.",
+            "seeds": self.seeds,
+            "test_images": 3 * self.settings["test_scenes"],
+            "layouts_per_condition": n * len(self.seeds),
+            "late_stop_distance_cm": round(self.cfg.late_stop_distance * 100, 1),
+            "newer_model": newer,
+            "careful_rule": self.safe_rule()["chosen"],
+            "cpu": deploy["cpu"],
+            "models": {
+                arch: {
+                    "learning_rate": training[arch]["learning_rate"],
+                    "accuracy": spread([r["accuracy"] for r in classes[arch].values()]),
+                    "macro_f1": spread([r["macro_f1"] for r in classes[arch].values()]),
+                    "calibration_error": spread(
+                        [r["calibration_error"] for r in classes[arch].values()]
+                    ),
+                    "calibration_error_after": spread(
+                        [r["calibration_error_after"] for r in classes[arch].values()]
+                    ),
+                    "robustness": {
+                        name: spread([r["accuracy"] for r in seeds.values()])
+                        for name, seeds in robust[arch].items()
+                    },
+                    **deploy["models"][arch],
+                }
+                for arch in self.settings["models"]
+            },
+            "driving": driving,
+            "investigation": {
+                "steps": steps,
+                "changes": {
+                    f"{a} -> {b}": change_intervals(runs[a], runs[b])
+                    for a, b in [*zip(steps, steps[1:]), (steps[0], steps[-1])]
+                },
+            },
+            "export": deploy["export"],
+            "classes": list(CLASS_NAMES),
+        }
+        (self.out / "summary.json").write_text(json.dumps(result, indent=1) + "\n")
+        return result
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="configs/benchmark.yaml")
+    parser.add_argument("--defaults", default="configs/default.yaml")
+    parser.add_argument("--work", default="runs/benchmark", help="images and trained networks")
+    parser.add_argument("--output", default="results/benchmark", help="metrics as JSON")
+    parser.add_argument(
+        "--device",
+        default="cuda"
+        if torch.cuda.is_available()
+        else "mps"
+        if torch.backends.mps.is_available()
+        else "cpu",
+        help="for training and driving; speed is always measured on the CPU",
+    )
+    parser.add_argument("--workers", type=int, default=4, help="processes that draw images")
+    parser.add_argument("--no-report", action="store_true", help="skip the figures and README")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="tiny run without pretrained weights that only checks the code; use other folders",
+    )
+    args = parser.parse_args(argv)
+
+    settings = yaml.safe_load(Path(args.config).read_text())
+    defaults, cfg = load_config(args.defaults), SimConfig.load(args.defaults)
+    if args.quick:
+        if "results/benchmark" in args.output:
+            parser.error("--quick needs its own --output and --work folders")
+        settings.update(QUICK)
+        defaults["train"].update(epochs=1, pretrained=False)
+        cfg = replace(cfg, scenes=8, time_limit=4)
+    bench = Benchmark(
+        settings, defaults, cfg, Path(args.work), Path(args.output), args.device, args.workers
+    )
+    summary = bench.summary()
+    if not args.no_report and not args.quick:
+        from .report import write_report
+
+        write_report(bench, summary)
+    print(f"done: {Path(args.output) / 'summary.json'}")
+
+
+if __name__ == "__main__":
+    main()
