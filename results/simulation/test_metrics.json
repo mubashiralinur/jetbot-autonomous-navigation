@@ -1,0 +1,39 @@
+{
+  "images": 135,
+  "errors": 11,
+  "accuracy": 0.9185,
+  "per_class": {
+    "blocked": {
+      "images": 45,
+      "precision": 0.8864,
+      "recall": 0.8667
+    },
+    "free": {
+      "images": 45,
+      "precision": 0.8913,
+      "recall": 0.9111
+    },
+    "stop": {
+      "images": 45,
+      "precision": 0.9778,
+      "recall": 0.9778
+    }
+  },
+  "confusion_matrix": [
+    [
+      39,
+      5,
+      1
+    ],
+    [
+      4,
+      41,
+      0
+    ],
+    [
+      1,
+      0,
+      44
+    ]
+  ]
+}
