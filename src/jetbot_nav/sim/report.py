@@ -159,7 +159,8 @@ def draw_delay(summary: dict, path: str | Path) -> None:
         ax.set_ylim(bottom=0)
         ax.set_title(title, loc="left", fontsize=11.5, color=INK)
         ax.set_xlabel("Delay between image and motors, seconds", color=MUTED)
-    axes[0].legend(loc="upper left", frameon=False, fontsize=10)
+    box = {"facecolor": "white", "edgecolor": "none", "framealpha": 1}
+    axes[0].legend(loc="upper left", fontsize=10, **box)
     note = "Simulation, 300 trials per point. Small dots: one trained network. Lower is better."
     figure.text(0.01, 0.01, note, color=MUTED, fontsize=9.5)
     figure.tight_layout(rect=(0, 0.04, 1, 1))

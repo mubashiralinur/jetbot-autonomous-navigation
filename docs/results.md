@@ -91,9 +91,56 @@ My definition turned out to have a weak point. A stop is only due once the camer
 the vase, but the networks usually stopped a few centimeters before that. So few trials count, and
 the rates are uncertain: 0 of 8 could still mean a true rate of up to about 32%.
 
-The simulator therefore did not reproduce the late stops of 2022, and I cannot explain them. One
-thing it leaves out is the delay between taking an image and moving the motors. A robot with such a
-delay keeps driving on an old image. This is an idea to test, not a finding.
+Without a delay, the simulator therefore did not reproduce the late stops of 2022. That led to the
+next experiment.
+
+### Camera delay
+
+A real robot needs time to take an image, run the network and start the motors. Meanwhile, it keeps
+driving on its last decision. The simulator left this out, so I added a delay and drove the same 300
+layouts again. I chose this experiment after seeing the results above, but fixed the delays and both
+measures before running it.
+
+Number of trials out of 300:
+
+| Delay | Like 2022: late, crashed, reached | Careful MobileNetV3-Small: late, crashed, reached | Perfect labels: late, crashed, reached |
+|---|---|---|---|
+| none | 1, 5, 241 | 0, 14, 246 | 0, 0, 199 |
+| 0.2 s | 0, 1, 244 | 2, 15, 245 | 12, 0, 215 |
+| 0.4 s | 3, 0, 249 | 17, 9, 239 | 30, 0, 237 |
+| 0.8 s | 33, 5, 227 | 51, 41, 210 | 240, 3, 212 |
+
+"Late" and "reached" overlap: a robot can stop late and still stop at the vase.
+
+![Two line charts of late stops and collisions for a delay of 0 to 0.8 seconds](../assets/benchmark/delay.png)
+
+Change from no delay to 0.8 seconds, in percentage points with 95% bootstrap intervals over the
+layouts:
+
+| | Late stops | Collisions |
+|---|---|---|
+| Like 2022 | +10.7 (+7.3 to +14.3) | 0.0 (−2.0 to +2.0) |
+| Careful MobileNetV3-Small | +17.0 (+13.0 to +21.3) | +9.0 (+4.7 to +13.3) |
+
+What I conclude:
+
+- **A long delay is enough to cause late stops in the simulator.** With 0.8 seconds, all three
+  networks of the setup like 2022 stopped late more often (7, 9 and 17 of 100 trials, against 1, 0
+  and 0).
+- **A short delay is not.** Up to 0.4 seconds, the setup like 2022 stopped late in 3 of 300 trials at
+  most.
+- **Part of this follows from my own rule.** The robot drives about 7.6 cm in 0.8 seconds, and I call
+  a stop late after 5 cm. Even perfect labels were then late in 240 trials. The networks were late
+  less often because they usually stop a little early.
+- **My final version suffers more.** With 0.8 seconds, all three networks crashed more often (7, 10
+  and 24 of 100 trials, against 0, 0 and 14). The careful rule averages five images, so it already
+  reacts later, which may be the reason. I did not test the newer network with the original rule and
+  a delay, so I cannot separate the network from the rule.
+- **This does not explain 2022.** I do not know the delay of the real robot. The thesis percentages
+  also cannot be compared with these numbers.
+
+With a short delay, some counts moved the other way, such as fewer collisions for the setup like 2022
+and more arrivals with perfect labels. I did not look into why.
 
 ### Calibration and the careful rule
 

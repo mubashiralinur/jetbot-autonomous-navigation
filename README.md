@@ -26,14 +26,17 @@ The robot and the data are gone, so I built a simulator and changed one thing at
   trained copies crashed in 26 of 100 trials. The other two crashed once in 200.
 - **A more careful driving rule helped the most.** With the newer network, it cut the collisions from
   27 to 14 in 300 trials.
-- **No version clearly beat the 2022 setup.** Late stops almost never happened in the simulator, so I
-  still do not know why the real robot stopped late.
+- **No version clearly beat the 2022 setup,** and late stops almost never happened.
+- **A slow reaction can cause late stops.** I then added a delay between the camera and the motors.
+  With 0.8 seconds, the setup like 2022 stopped late in 33 of 300 trials instead of 1. With 0.4
+  seconds or less, it was 3 at most. I do not know how slow the real robot was, so this is a possible
+  cause and not a proven one.
 
 ![Two bar charts. Collisions: 1.7% for the setup like 2022, 2.7% with dropout off, 9.0% with the newer network and 4.7% with the careful rule. Late stops: 1 of 26, 0 of 17, 0 of 8 and 0 of 50](assets/benchmark/investigation.png)
 
 *Each step keeps the changes above it. A stop is late if the robot drives more than 5 cm after it
 should have stopped, or touches the vase. Most robots stopped a little early, so few trials count
-for late stops. The original robot cannot be retested, so this does not prove what caused the 2022
+for late stops. This chart is without the delay. The original robot cannot be retested, so this does not prove what caused the 2022
 crashes.*
 
 ## The problem and how this can help
@@ -142,6 +145,18 @@ can mislead: two of the three MobileNets drove almost without collisions and the
 driving rule matters as much as the network. Even with perfect labels, the robot ran out of time in
 101 of 300 layouts, because it has no memory and always turns left.
 
+### Does a slow reaction explain the late stops?
+
+![Two line charts over a delay of 0, 0.2, 0.4 and 0.8 seconds. Late stops at 0.8 seconds: 11% for the setup like 2022, 17% for MobileNetV3-Small with the careful rule and 80% with perfect labels. Collisions at 0.8 seconds: 1.7%, 13.7% and 1%](assets/benchmark/delay.png)
+
+*I added this test after seeing the results above, and fixed the delays and both measures before
+running it.*
+
+The robot acts on an image that is already 0.2, 0.4 or 0.8 seconds old. Only the longest delay made
+the setup like 2022 stop late more often, and it did not add collisions (5 of 300 with and without
+it). My final version, MobileNetV3-Small with the careful rule, coped worse: with 0.8 seconds it
+stopped late in 51 trials instead of 0 and crashed in 41 instead of 14.
+
 [docs/results.md](docs/results.md) has every number, the tests with darker, blurred and noisy images,
 and the ONNX and INT8 versions.
 
@@ -187,8 +202,8 @@ python -m jetbot_nav.sim.benchmark --quick
 python -m jetbot_nav.sim.benchmark
 ```
 
-The full run took about 2 hours and 20 minutes on my laptop (Apple M1). If it is interrupted, start it again and it
-continues where it stopped.
+The full run took about three and a half hours on my laptop (Apple M1). If it is interrupted, start it
+again and it continues where it stopped.
 
 **To try the demo app,** install `".[app]"` and follow [app/README.md](app/README.md). You pick a
 simulated scene or upload an image and see the probabilities, a heatmap and the chosen action.
@@ -221,13 +236,13 @@ The full list, with corrections to the thesis text, is in
 - It always turns left, whatever the obstacle's position.
 - It has no memory and no path planning, so it can miss the destination or drive in loops.
 - The original dataset, trained weights and training curves are not available.
-- The simulator is simple. For example, it has no delay between the camera and the motors, and its
-  results do not carry over to the real robot.
+- The simulator is simple: the images are plain drawings, and the delay of the real robot is unknown.
+  Its results do not carry over to the real robot.
 - Three trained networks per model are too few to say which model drives best.
 
 ## Future work
 
-- Add a delay between camera and motors to the simulator, to test one possible reason for late stops.
+- Measure the delay between camera and motors on a real JetBot, and make the driving rule allow for it.
 - Train more copies of each network, and try the careful rule with AlexNet too.
 - Turn towards the side with more room, and remember where the destination was last seen.
 - Collect a new dataset in several rooms and test the code on a real JetBot.

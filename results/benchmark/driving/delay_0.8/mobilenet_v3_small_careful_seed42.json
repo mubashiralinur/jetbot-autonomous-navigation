@@ -1,0 +1,829 @@
+{
+ "condition": "delay_0.8/mobilenet_v3_small_careful",
+ "seed": 42,
+ "trials": 100,
+ "counts": {
+  "reached": 77,
+  "collision": 7,
+  "stopped_elsewhere": 0,
+  "timeout": 16
+ },
+ "rates": {
+  "reached": 0.77,
+  "collision": 0.07,
+  "stopped_elsewhere": 0.0,
+  "timeout": 0.16
+ },
+ "collisions_with": {
+  "obstacle": 6,
+  "edge": 1
+ },
+ "clean_stop_rate": 0.64,
+ "stop_due": 58,
+ "late_stops": 15,
+ "late_stop_rate": 0.2586,
+ "median_seconds_when_reached": 69.4,
+ "median_gap_cm_when_reached": 26.7,
+ "layouts": [
+  {
+   "layout": 0,
+   "outcome": "reached",
+   "seconds": 160.2,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 23.6
+  },
+  {
+   "layout": 1,
+   "outcome": "reached",
+   "seconds": 85.4,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 40.0
+  },
+  {
+   "layout": 2,
+   "outcome": "reached",
+   "seconds": 116.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.0
+  },
+  {
+   "layout": 3,
+   "outcome": "reached",
+   "seconds": 114.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 28.7
+  },
+  {
+   "layout": 4,
+   "outcome": "reached",
+   "seconds": 225.2,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 16.9
+  },
+  {
+   "layout": 5,
+   "outcome": "reached",
+   "seconds": 193.2,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 30.5
+  },
+  {
+   "layout": 6,
+   "outcome": "reached",
+   "seconds": 20.2,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 28.0
+  },
+  {
+   "layout": 7,
+   "outcome": "reached",
+   "seconds": 19.4,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 22.8
+  },
+  {
+   "layout": 8,
+   "outcome": "reached",
+   "seconds": 59.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.3
+  },
+  {
+   "layout": 9,
+   "outcome": "reached",
+   "seconds": 78.8,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 31.8
+  },
+  {
+   "layout": 10,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 185.7
+  },
+  {
+   "layout": 11,
+   "outcome": "reached",
+   "seconds": 47.6,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 24.5
+  },
+  {
+   "layout": 12,
+   "outcome": "collision",
+   "seconds": 8.4,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 93.3
+  },
+  {
+   "layout": 13,
+   "outcome": "reached",
+   "seconds": 33.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 24.6
+  },
+  {
+   "layout": 14,
+   "outcome": "reached",
+   "seconds": 60.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.8
+  },
+  {
+   "layout": 15,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 64.5
+  },
+  {
+   "layout": 16,
+   "outcome": "reached",
+   "seconds": 26.2,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 28.0
+  },
+  {
+   "layout": 17,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 186.2
+  },
+  {
+   "layout": 18,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 88.8
+  },
+  {
+   "layout": 19,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 69.1
+  },
+  {
+   "layout": 20,
+   "outcome": "collision",
+   "seconds": 33.2,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 87.3
+  },
+  {
+   "layout": 21,
+   "outcome": "reached",
+   "seconds": 260.4,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 27.3
+  },
+  {
+   "layout": 22,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 131.8
+  },
+  {
+   "layout": 23,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 125.3
+  },
+  {
+   "layout": 24,
+   "outcome": "reached",
+   "seconds": 61.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.1
+  },
+  {
+   "layout": 25,
+   "outcome": "reached",
+   "seconds": 218.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.7
+  },
+  {
+   "layout": 26,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 37.9
+  },
+  {
+   "layout": 27,
+   "outcome": "reached",
+   "seconds": 80.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.5
+  },
+  {
+   "layout": 28,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 135.9
+  },
+  {
+   "layout": 29,
+   "outcome": "collision",
+   "seconds": 28.0,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 73.9
+  },
+  {
+   "layout": 30,
+   "outcome": "reached",
+   "seconds": 90.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 24.6
+  },
+  {
+   "layout": 31,
+   "outcome": "reached",
+   "seconds": 12.8,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 22.1
+  },
+  {
+   "layout": 32,
+   "outcome": "reached",
+   "seconds": 127.4,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 22.5
+  },
+  {
+   "layout": 33,
+   "outcome": "reached",
+   "seconds": 127.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.4
+  },
+  {
+   "layout": 34,
+   "outcome": "reached",
+   "seconds": 140.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.4
+  },
+  {
+   "layout": 35,
+   "outcome": "reached",
+   "seconds": 216.8,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 34.2
+  },
+  {
+   "layout": 36,
+   "outcome": "reached",
+   "seconds": 147.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.4
+  },
+  {
+   "layout": 37,
+   "outcome": "collision",
+   "seconds": 56.8,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 159.8
+  },
+  {
+   "layout": 38,
+   "outcome": "reached",
+   "seconds": 16.6,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 34.2
+  },
+  {
+   "layout": 39,
+   "outcome": "reached",
+   "seconds": 53.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 28.9
+  },
+  {
+   "layout": 40,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 169.5
+  },
+  {
+   "layout": 41,
+   "outcome": "reached",
+   "seconds": 23.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.6
+  },
+  {
+   "layout": 42,
+   "outcome": "reached",
+   "seconds": 118.2,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 17.8
+  },
+  {
+   "layout": 43,
+   "outcome": "collision",
+   "seconds": 41.4,
+   "hit": "edge",
+   "late_stop": null,
+   "gap_cm": 196.6
+  },
+  {
+   "layout": 44,
+   "outcome": "reached",
+   "seconds": 298.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 22.7
+  },
+  {
+   "layout": 45,
+   "outcome": "reached",
+   "seconds": 11.0,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.5
+  },
+  {
+   "layout": 46,
+   "outcome": "reached",
+   "seconds": 21.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.4
+  },
+  {
+   "layout": 47,
+   "outcome": "reached",
+   "seconds": 248.0,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.2
+  },
+  {
+   "layout": 48,
+   "outcome": "reached",
+   "seconds": 52.0,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.1
+  },
+  {
+   "layout": 49,
+   "outcome": "reached",
+   "seconds": 32.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.3
+  },
+  {
+   "layout": 50,
+   "outcome": "reached",
+   "seconds": 143.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.0
+  },
+  {
+   "layout": 51,
+   "outcome": "reached",
+   "seconds": 290.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 23.1
+  },
+  {
+   "layout": 52,
+   "outcome": "reached",
+   "seconds": 34.0,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.4
+  },
+  {
+   "layout": 53,
+   "outcome": "reached",
+   "seconds": 83.2,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 31.5
+  },
+  {
+   "layout": 54,
+   "outcome": "reached",
+   "seconds": 283.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 30.6
+  },
+  {
+   "layout": 55,
+   "outcome": "reached",
+   "seconds": 69.6,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 23.0
+  },
+  {
+   "layout": 56,
+   "outcome": "reached",
+   "seconds": 38.6,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 30.2
+  },
+  {
+   "layout": 57,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 132.3
+  },
+  {
+   "layout": 58,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 184.4
+  },
+  {
+   "layout": 59,
+   "outcome": "reached",
+   "seconds": 212.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.7
+  },
+  {
+   "layout": 60,
+   "outcome": "reached",
+   "seconds": 246.4,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 24.2
+  },
+  {
+   "layout": 61,
+   "outcome": "collision",
+   "seconds": 81.2,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 143.4
+  },
+  {
+   "layout": 62,
+   "outcome": "reached",
+   "seconds": 124.6,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 28.7
+  },
+  {
+   "layout": 63,
+   "outcome": "reached",
+   "seconds": 109.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 28.2
+  },
+  {
+   "layout": 64,
+   "outcome": "reached",
+   "seconds": 35.4,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 23.9
+  },
+  {
+   "layout": 65,
+   "outcome": "reached",
+   "seconds": 95.4,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 31.3
+  },
+  {
+   "layout": 66,
+   "outcome": "reached",
+   "seconds": 232.8,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 15.0
+  },
+  {
+   "layout": 67,
+   "outcome": "reached",
+   "seconds": 208.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.5
+  },
+  {
+   "layout": 68,
+   "outcome": "reached",
+   "seconds": 41.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 16.4
+  },
+  {
+   "layout": 69,
+   "outcome": "reached",
+   "seconds": 14.2,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 25.2
+  },
+  {
+   "layout": 70,
+   "outcome": "collision",
+   "seconds": 54.4,
+   "hit": "obstacle",
+   "late_stop": null,
+   "gap_cm": 146.0
+  },
+  {
+   "layout": 71,
+   "outcome": "reached",
+   "seconds": 39.0,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.0
+  },
+  {
+   "layout": 72,
+   "outcome": "reached",
+   "seconds": 149.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 30.7
+  },
+  {
+   "layout": 73,
+   "outcome": "reached",
+   "seconds": 57.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 9.9
+  },
+  {
+   "layout": 74,
+   "outcome": "reached",
+   "seconds": 161.2,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 23.8
+  },
+  {
+   "layout": 75,
+   "outcome": "reached",
+   "seconds": 36.8,
+   "hit": null,
+   "late_stop": true,
+   "gap_cm": 20.7
+  },
+  {
+   "layout": 76,
+   "outcome": "reached",
+   "seconds": 55.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 28.0
+  },
+  {
+   "layout": 77,
+   "outcome": "reached",
+   "seconds": 26.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.3
+  },
+  {
+   "layout": 78,
+   "outcome": "reached",
+   "seconds": 121.8,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 25.2
+  },
+  {
+   "layout": 79,
+   "outcome": "reached",
+   "seconds": 57.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 24.9
+  },
+  {
+   "layout": 80,
+   "outcome": "reached",
+   "seconds": 165.8,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 21.2
+  },
+  {
+   "layout": 81,
+   "outcome": "reached",
+   "seconds": 18.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.7
+  },
+  {
+   "layout": 82,
+   "outcome": "reached",
+   "seconds": 68.2,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 28.0
+  },
+  {
+   "layout": 83,
+   "outcome": "reached",
+   "seconds": 109.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.6
+  },
+  {
+   "layout": 84,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 76.7
+  },
+  {
+   "layout": 85,
+   "outcome": "reached",
+   "seconds": 69.6,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 34.1
+  },
+  {
+   "layout": 86,
+   "outcome": "reached",
+   "seconds": 42.2,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 32.4
+  },
+  {
+   "layout": 87,
+   "outcome": "reached",
+   "seconds": 25.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 38.5
+  },
+  {
+   "layout": 88,
+   "outcome": "reached",
+   "seconds": 69.4,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 22.7
+  },
+  {
+   "layout": 89,
+   "outcome": "reached",
+   "seconds": 54.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.4
+  },
+  {
+   "layout": 90,
+   "outcome": "reached",
+   "seconds": 32.6,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 27.2
+  },
+  {
+   "layout": 91,
+   "outcome": "reached",
+   "seconds": 8.4,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 25.8
+  },
+  {
+   "layout": 92,
+   "outcome": "reached",
+   "seconds": 20.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 29.2
+  },
+  {
+   "layout": 93,
+   "outcome": "reached",
+   "seconds": 33.2,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 24.9
+  },
+  {
+   "layout": 94,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 176.0
+  },
+  {
+   "layout": 95,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 120.3
+  },
+  {
+   "layout": 96,
+   "outcome": "reached",
+   "seconds": 172.8,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 30.5
+  },
+  {
+   "layout": 97,
+   "outcome": "timeout",
+   "seconds": 300.0,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 171.6
+  },
+  {
+   "layout": 98,
+   "outcome": "reached",
+   "seconds": 39.6,
+   "hit": null,
+   "late_stop": null,
+   "gap_cm": 31.6
+  },
+  {
+   "layout": 99,
+   "outcome": "reached",
+   "seconds": 60.8,
+   "hit": null,
+   "late_stop": false,
+   "gap_cm": 26.7
+  }
+ ]
+}
