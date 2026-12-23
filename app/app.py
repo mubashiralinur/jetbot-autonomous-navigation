@@ -14,7 +14,7 @@ if (HERE.parent / "src").exists():  # running from the repository instead of a S
 
 from jetbot_nav.explain import CONVOLUTIONAL, grad_cam, overlay  # noqa: E402
 from jetbot_nav.model import IMAGE_SIZE, load_checkpoint  # noqa: E402
-from jetbot_nav.policy import CLASS_NAMES, choose_action  # noqa: E402
+from jetbot_nav.policy import CLASS_NAMES, CLASS_TO_ACTION, choose_action  # noqa: E402
 from jetbot_nav.sim.generate import scene_images  # noqa: E402
 from jetbot_nav.sim.scene import SimConfig  # noqa: E402
 
@@ -36,14 +36,19 @@ def simulated_view(scene: float, view: str) -> np.ndarray:
     return scene_images(CONFIG, int(scene), DEMO_STREAM)[view]
 
 
-def explain(image: np.ndarray | None):
+def explain(image: np.ndarray | None, view: str | None = None):
+    """Classify an image. `view` is the correct class, known only for simulated scenes."""
     if image is None:
         raise gr.Error("Pick a scene or upload an image first.")
     resized = Image.fromarray(image).convert("RGB").resize((IMAGE_SIZE, IMAGE_SIZE), Image.BILINEAR)
     rgb = np.array(resized)
     heat, probabilities = grad_cam(MODEL, rgb)
     action = choose_action(probabilities)
-    return dict(zip(CLASS_NAMES, probabilities)), overlay(rgb, heat), ACTIONS[action.value]
+    text = ACTIONS[action.value]
+    if view:
+        correct = CLASS_TO_ACTION[view]
+        text += " (correct)" if action == correct else f" (wrong: {ACTIONS[correct.value]})"
+    return dict(zip(CLASS_NAMES, probabilities)), overlay(rgb, heat), text
 
 
 def build() -> gr.Blocks:
@@ -58,21 +63,21 @@ def build() -> gr.Blocks:
             with gr.Column():
                 scene = gr.Slider(0, 999, value=0, step=1, label="Simulated scene")
                 view = gr.Radio(
-                    list(CLASS_NAMES), value="blocked", label="Robot position (the correct answer)"
+                    list(CLASS_NAMES), value="blocked", label="What the robot is facing"
                 )
                 image = gr.Image(label="Camera image (or upload your own)", type="numpy")
             with gr.Column():
-                action = gr.Textbox(label="Action")
+                action = gr.Textbox(label="What the network decides")
                 scores = gr.Label(label="Class probabilities")
                 heatmap = gr.Image(label="Yellow: what mattered for the decision")
         outputs = [scores, heatmap, action]
         for control in (scene, view):
             control.input(simulated_view, [scene, view], image, api_visibility="private").then(
-                explain, image, outputs, api_visibility="private"
+                explain, [image, view], outputs, api_visibility="private"
             )
         image.upload(explain, image, outputs, api_name="predict")
         demo.load(simulated_view, [scene, view], image, api_visibility="private").then(
-            explain, image, outputs, api_visibility="private"
+            explain, [image, view], outputs, api_visibility="private"
         )
     return demo
 
