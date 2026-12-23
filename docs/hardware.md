@@ -15,15 +15,16 @@ As listed in the 2022 thesis:
 | Wi-Fi | Intel 8265 card with two antennas | The Jetson Nano has no built-in Wi-Fi |
 | Storage | 64 GB microSD card | Holds the JetBot system image |
 | Display | 0.91 inch PiOLED | Shows the IP address and basic system information |
-| Motors | Two drive motors with a motor driver | Type unconfirmed, see below |
+| Motors | Two stepper motors with a motor driver | See the note below |
 | Wheels | Two drive wheels and a caster ball | |
 | Battery | 9000 mAh; 12 V | |
 | Cooling | Fan on the Jetson heat sink | |
 
-**Motors:** they are described as stepper motors in the thesis, but the code drives them as DC
-motors. The JetBot library sets a continuous speed for each wheel, its parts list uses DC gear
-motors with a "TT" shaft, and the thesis also mentions a TT motor shaft. The two motor
-specifications in the thesis disagree as well (6 V / 0.8 A and 12 V / 400 mA).
+**Motors:** the thesis describes stepper motors, and I remember them that way too. The code, however,
+is written for DC motors: the JetBot library sets a continuous speed for each wheel, and its parts
+list uses DC gear motors with a "TT" shaft, which the thesis also mentions. The two motor
+specifications in the thesis disagree as well (6 V / 0.8 A and 12 V / 400 mA). To build a new robot,
+use the DC gear motors from NVIDIA's parts list.
 
 ## Assembly overview
 

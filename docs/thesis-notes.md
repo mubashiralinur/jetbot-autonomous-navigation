@@ -50,7 +50,7 @@ settings are unchanged.
 
 | The thesis says | Correction |
 |---|---|
-| "DC stepper motor" | The code drives DC motors, and the text also mentions a TT motor shaft. Two different specifications are given (6 V / 0.8 A and 12 V / 400 mA). The motor type is unconfirmed. |
+| "DC stepper motor" | The code drives DC motors, and the text also mentions a TT motor shaft. Two different specifications are given (6 V / 0.8 A and 12 V / 400 mA). I remember stepper motors; see [hardware.md](hardware.md). |
 | Cortex-A53 (section 3.2.3) and Cortex-A57 (Table 4.1) | The Jetson Nano has a Cortex-A57. |
 | The Jetson Nano is a "microcontroller" | It is a single-board computer. |
 | The last convolutional layer of AlexNet was replaced | The code replaces the last fully connected layer. |
