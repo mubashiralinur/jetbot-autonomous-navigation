@@ -115,7 +115,9 @@ def test_quick_benchmark_runs_from_start_to_end(tmp_path):
     assert summary["investigation"]["steps"][0] == "alexnet_dropout"
     assert summary["driving"]["true_labels"]["trials"] == 3
     names = {p.name for p in (tmp_path / "figures").iterdir()}
-    assert names == {"investigation.png", "robustness.png", "heatmaps.png", "driving.gif"}
+    charts = {"investigation.png", "delay.png", "robustness.png", "heatmaps.png"}
+    assert names == charts | {"driving.gif"}
+    assert list(summary["delay"]["true_labels"]) == ["0.0", "0.4"]
     saved = (tmp_path / "results" / "training.json").stat().st_mtime_ns
     benchmark.main(argv)  # a second run continues from the saved steps
     assert (tmp_path / "results" / "training.json").stat().st_mtime_ns == saved

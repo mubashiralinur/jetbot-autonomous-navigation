@@ -128,6 +128,45 @@ def draw_investigation(summary: dict, path: str | Path) -> None:
     plt.close(figure)
 
 
+def draw_delay(summary: dict, path: str | Path) -> None:
+    """Late stops and collisions as the motors react later and later to the camera."""
+    import matplotlib.pyplot as plt
+
+    first, last, perfect = summary["delay"]
+    newer = NAMES[summary["newer_model"]]
+    series = [
+        (first, "Like 2022", COLORS["alexnet"], 2),
+        (last, f"{newer}, careful rule", COLORS["mobilenet_v3_small"], 2),
+        (perfect, "Perfect labels", "#8a8a8a", 1.5),
+    ]
+    figure, axes = _axes(plt, 2, (10.5, 4.3), sharey=True)
+    for ax, title in zip(axes, ("Late stops, % of all trials", "Collisions, % of all trials")):
+        for name, label, color, width in series:
+            rows = summary["delay"][name]
+            delays = [float(d) for d in rows]
+            late = title.startswith("Late")
+            cells = [r["late_share"] if late else r["by_seed"]["collision"] for r in rows.values()]
+            style = (0, (5, 3)) if name == perfect else "solid"
+            means = [100 * c["mean"] for c in cells]
+            ax.plot(delays, means, color=color, linewidth=width, linestyle=style, label=label)
+            ax.scatter(delays, means, s=52, color=color, edgecolor="white", zorder=3)
+            if name != perfect:  # every network with perfect labels is the same
+                points = [(d, 100 * v) for d, c in zip(delays, cells) for v in c["values"]]
+                ax.scatter(*zip(*points), s=12, color=color, alpha=0.55, linewidth=0, zorder=2)
+        ax.xaxis.grid(False)
+        ax.yaxis.grid(True, color=GRID, linewidth=1)
+        ax.set_xticks(delays, [f"{d:g}" for d in delays])
+        ax.set_ylim(bottom=0)
+        ax.set_title(title, loc="left", fontsize=11.5, color=INK)
+        ax.set_xlabel("Delay between image and motors, seconds", color=MUTED)
+    axes[0].legend(loc="upper left", frameon=False, fontsize=10)
+    note = "Simulation, 300 trials per point. Small dots: one trained network. Lower is better."
+    figure.text(0.01, 0.01, note, color=MUTED, fontsize=9.5)
+    figure.tight_layout(rect=(0, 0.04, 1, 1))
+    figure.savefig(path, facecolor="white")
+    plt.close(figure)
+
+
 def draw_robustness(summary: dict, path: str | Path) -> None:
     """Accuracy of each model on changed test images."""
     import matplotlib.pyplot as plt
@@ -219,6 +258,7 @@ def draw_trial(bench, path: str | Path) -> dict:
 def write_report(bench, summary: dict, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     draw_investigation(summary, folder / "investigation.png")
+    draw_delay(summary, folder / "delay.png")
     draw_robustness(summary, folder / "robustness.png")
     draw_heatmaps(bench, folder / "heatmaps.png")
     trial = draw_trial(bench, folder / "driving.gif")

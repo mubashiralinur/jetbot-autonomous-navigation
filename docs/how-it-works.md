@@ -126,6 +126,11 @@ One command runs everything: `python -m jetbot_nav.sim.benchmark`. The settings 
 - **"Like 2022"** means the same network, training settings and driving rule as in the thesis, with
   dropout left on while driving. It is not the original robot: the network is trained on simulated
   images, and the training code is the corrected version.
+- **Camera delay:** the simulator first had no delay between taking an image and moving the motors,
+  and almost no late stops. I therefore added an experiment afterwards. The first and the last step
+  of the investigation drive the same layouts again with a delay of 0.2, 0.4 and 0.8 seconds. The
+  delay of the 2022 robot is unknown, so these values only cover a small to a large delay. I fixed
+  them, and the two measures (late stops and collisions, out of all trials), before the runs.
 - **Robustness:** the test images are changed in five ways that go beyond the training images: half the
   brightness, blur, strong noise, brightly colored obstacles and red obstacles.
 - **Intervals:** 95% Wilson intervals for single rates, and bootstrap intervals over the shared
