@@ -100,19 +100,20 @@ def test_heatmap_examples_follow_the_file_order():
 
 
 def test_quick_benchmark_runs_from_start_to_end(tmp_path):
-    for package in ("onnxruntime", "onnxscript"):
+    for package in ("matplotlib", "onnxruntime", "onnxscript"):
         pytest.importorskip(package)
-    folders = ["--work", str(tmp_path / "work"), "--output", str(tmp_path / "out")]
-    argv = ["--quick", "--device", "cpu", "--workers", "0", *folders]
+    argv = ["--quick", "--device", "cpu", "--workers", "0", "--work", str(tmp_path)]
     benchmark.main(argv)
-    summary = json.loads((tmp_path / "out" / "summary.json").read_text())
+    summary = json.loads((tmp_path / "results" / "summary.json").read_text())
     assert summary["investigation"]["steps"][0] == "alexnet_dropout"
     assert summary["driving"]["true_labels"]["trials"] == 3
-    saved = (tmp_path / "out" / "training.json").stat().st_mtime_ns
+    names = {p.name for p in (tmp_path / "figures").iterdir()}
+    assert names == {"investigation.png", "robustness.png", "heatmaps.png", "driving.gif"}
+    saved = (tmp_path / "results" / "training.json").stat().st_mtime_ns
     benchmark.main(argv)  # a second run continues from the saved steps
-    assert (tmp_path / "out" / "training.json").stat().st_mtime_ns == saved
+    assert (tmp_path / "results" / "training.json").stat().st_mtime_ns == saved
 
 
-def test_quick_run_cannot_overwrite_the_real_results():
+def test_quick_results_cannot_be_published():
     with pytest.raises(SystemExit):
-        benchmark.main(["--quick"])
+        benchmark.main(["--quick", "--publish"])

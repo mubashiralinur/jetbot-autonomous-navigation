@@ -1,4 +1,4 @@
-"""Draw the figures and write the README table from results/benchmark/summary.json."""
+"""Draw the figures and write the results table of the benchmark."""
 
 from __future__ import annotations
 
@@ -217,12 +217,10 @@ def draw_trial(bench, path: str | Path) -> dict:
     return save_gif(bench.cfg, trial, decide, str(path))
 
 
-def write_report(bench, summary: dict, assets: str = "assets/benchmark") -> None:
-    folder = Path(assets)
+def write_report(bench, summary: dict, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     draw_investigation(summary, folder / "investigation.png")
     draw_robustness(summary, folder / "robustness.png")
     draw_heatmaps(bench, folder / "heatmaps.png")
     trial = draw_trial(bench, folder / "driving.gif")
     print(f"GIF: layout {trial['layout']}, {trial['outcome']}, {trial['seconds']} s")
-    write_table(summary, "README.md")

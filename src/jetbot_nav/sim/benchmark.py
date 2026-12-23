@@ -1,8 +1,8 @@
 """Reproduce every 2026 result with one command.
 
 Trains three networks with three seeds, tunes the careful rule, runs the investigation and
-the comparison on new layouts, tests robustness and export, then writes the figures and the
-README table. Every step saves its result, so an interrupted run continues where it stopped.
+the comparison on new layouts, tests robustness and export, then draws the figures and the
+table. Every step saves its result, so an interrupted run continues where it stopped.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import argparse
 import copy
 import json
 import math
+import shutil
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -34,6 +35,7 @@ from .generate import (
     TRIAL_STREAM,
     generate,
 )
+from .report import model_table, write_report, write_table
 from .scene import SimConfig
 
 BASELINE = "alexnet"
@@ -430,8 +432,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/benchmark.yaml")
     parser.add_argument("--defaults", default="configs/default.yaml")
-    parser.add_argument("--work", default="runs/benchmark", help="images and trained networks")
-    parser.add_argument("--output", default="results/benchmark", help="metrics as JSON")
+    parser.add_argument("--work", help="folder for images, networks, results and figures")
     parser.add_argument(
         "--device",
         default="cuda"
@@ -442,31 +443,37 @@ def main(argv: list[str] | None = None) -> None:
         help="for training and driving; speed is always measured on the CPU",
     )
     parser.add_argument("--workers", type=int, default=4, help="processes that draw images")
-    parser.add_argument("--no-report", action="store_true", help="skip the figures and README")
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="copy the results and figures into the repository and update the README table",
+    )
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="tiny run without pretrained weights that only checks the code; use other folders",
+        help="tiny run without pretrained weights that only checks the code",
     )
     args = parser.parse_args(argv)
+    if args.quick and args.publish:
+        parser.error("--quick results mean nothing and cannot be published")
 
     settings = yaml.safe_load(Path(args.config).read_text())
     defaults, cfg = load_config(args.defaults), SimConfig.load(args.defaults)
     if args.quick:
-        if "results/benchmark" in args.output:
-            parser.error("--quick needs its own --output and --work folders")
         settings.update(QUICK)
         defaults["train"].update(epochs=1, pretrained=False)
         cfg = replace(cfg, scenes=8, time_limit=4)
-    bench = Benchmark(
-        settings, defaults, cfg, Path(args.work), Path(args.output), args.device, args.workers
-    )
+    work = Path(args.work or ("runs/quick" if args.quick else "runs/benchmark"))
+    bench = Benchmark(settings, defaults, cfg, work, work / "results", args.device, args.workers)
     summary = bench.summary()
-    if not args.no_report and not args.quick:
-        from .report import write_report
-
-        write_report(bench, summary)
-    print(f"done: {Path(args.output) / 'summary.json'}")
+    write_report(bench, summary, work / "figures")
+    print(model_table(summary))
+    print(f"done: {work / 'results'} and {work / 'figures'}")
+    if args.publish:
+        shutil.copytree(work / "results", "results/benchmark", dirs_exist_ok=True)
+        shutil.copytree(work / "figures", "assets/benchmark", dirs_exist_ok=True)
+        write_table(summary, "README.md")
+        print("updated results/benchmark, assets/benchmark and the README table")
 
 
 if __name__ == "__main__":
