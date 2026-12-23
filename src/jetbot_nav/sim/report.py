@@ -33,26 +33,27 @@ def spread(row: dict) -> str:
 
 
 def model_table(summary: dict) -> str:
-    lines = [
-        "| Model | Accuracy | Macro F1 | Reached the vase | Collisions | Late stops (of stops due) "
-        "| Parameters | File | CPU time per image, median (p95) |",
-        "|---|---|---|---|---|---|---|---|---|",
-    ]
+    """One column per model, so that the table fits on a narrow page."""
+    rows: dict[str, list[str]] = {}
     for arch, row in summary["models"].items():
         runs = summary["driving"][arch]
         drive = runs["by_seed"]
-        cells = [
-            NAMES[arch],
-            spread(row["accuracy"]),
-            spread(row["macro_f1"]),
-            spread(drive["reached"]),
-            spread(drive["collision"]),
-            f"{runs['late_stops']} of {runs['stop_due']}",
-            f"{row['parameters'] / 1e6:.1f} M",
-            f"{row['file_mb']:.0f} MB",
-            f"{row['median_ms']:.0f} ms ({row['p95_ms']:.0f} ms)",
-        ]
-        lines.append("| " + " | ".join(cells) + " |")
+        speed = f"{row['median_ms']:.0f} ms ({row['p95_ms']:.0f} ms)"
+        cells = {
+            "Accuracy": spread(row["accuracy"]),
+            "Macro F1": spread(row["macro_f1"]),
+            "Reached the vase": spread(drive["reached"]),
+            "Collisions": spread(drive["collision"]),
+            "Late stops, of stops due": f"{runs['late_stops']} of {runs['stop_due']}",
+            "Parameters": f"{row['parameters'] / 1e6:.1f} million",
+            "File size": f"{row['file_mb']:.0f} MB",
+            "CPU time per image, median (p95)": speed,
+        }
+        for name, cell in cells.items():
+            rows.setdefault(name, []).append(cell)
+    lines = ["| | " + " | ".join(NAMES[arch] for arch in summary["models"]) + " |"]
+    lines.append("|---" * (len(summary["models"]) + 1) + "|")
+    lines += [f"| {name} | " + " | ".join(cells) + " |" for name, cells in rows.items()]
     return "\n".join(lines)
 
 

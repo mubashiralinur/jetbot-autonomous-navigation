@@ -112,11 +112,16 @@ dataset, and do not show how the real robot would perform. I fixed the rules bef
 and did not tune the simulator towards the thesis figures.
 
 <!-- results-table:start -->
-| Model | Accuracy | Macro F1 | Reached the vase | Collisions | Late stops (of stops due) | Parameters | File | CPU time per image, median (p95) |
-|---|---|---|---|---|---|---|---|---|
-| AlexNet (2022) | 91.7% (91.0 to 92.0) | 91.6% (91.0 to 92.0) | 78.0% (76.0 to 80.0) | 2.7% (1.0 to 6.0) | 0 of 17 | 57.0 M | 228 MB | 10 ms (13 ms) |
-| MobileNetV3-Small | 92.6% (91.0 to 93.7) | 92.5% (91.0 to 93.6) | 76.3% (65.0 to 87.0) | 9.0% (0.0 to 26.0) | 0 of 8 | 1.5 M | 6 MB | 4 ms (4 ms) |
-| DINOv2-small | 88.7% (88.3 to 89.0) | 88.7% (88.4 to 88.9) | 58.0% (46.0 to 69.0) | 4.7% (1.0 to 11.0) | 0 of 4 | 21.6 M | 87 MB | 23 ms (26 ms) |
+| | AlexNet (2022) | MobileNetV3-Small | DINOv2-small |
+|---|---|---|---|
+| Accuracy | 91.7% (91.0 to 92.0) | 92.6% (91.0 to 93.7) | 88.7% (88.3 to 89.0) |
+| Macro F1 | 91.6% (91.0 to 92.0) | 92.5% (91.0 to 93.6) | 88.7% (88.4 to 88.9) |
+| Reached the vase | 78.0% (76.0 to 80.0) | 76.3% (65.0 to 87.0) | 58.0% (46.0 to 69.0) |
+| Collisions | 2.7% (1.0 to 6.0) | 9.0% (0.0 to 26.0) | 4.7% (1.0 to 11.0) |
+| Late stops, of stops due | 0 of 17 | 0 of 8 | 0 of 4 |
+| Parameters | 57.0 million | 1.5 million | 21.6 million |
+| File size | 228 MB | 6 MB | 87 MB |
+| CPU time per image, median (p95) | 10 ms (13 ms) | 4 ms (4 ms) | 23 ms (26 ms) |
 <!-- results-table:end -->
 
 *Mean of 3 trained networks, with the lowest and highest in brackets. Accuracy is on 300 new images.
