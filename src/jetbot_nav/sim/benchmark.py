@@ -1,8 +1,9 @@
 """Reproduce every 2026 result with one command.
 
 Trains three networks with three seeds, tunes the careful rule, runs the investigation and
-the comparison on new layouts, tests robustness and export, then draws the figures and the
-table. Every step saves its result, so an interrupted run continues where it stopped.
+the comparison on new layouts, tests a camera delay, robustness and export, then draws the
+figures and the table. Every step saves its result, so an interrupted run continues where it
+stopped.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ QUICK = {
     "layouts_per_seed": 3,
     "development_layouts": 2,
     "safe_rule": {"window": [1], "forward_threshold": [0.5]},
+    "delays": [0.4],
     "latency_repeats": 5,
 }
 
@@ -311,24 +313,44 @@ class Benchmark:
 
         return self.saved("safe_rule", compute)
 
-    def driving(self) -> dict:
+    def driver(self, name: str, seed: int, delay: float = 0.0) -> Driver:
+        """The driver behind the name of a condition."""
+        if name == "true_labels":
+            return Driver(delay=delay)
+        arch = name.removesuffix("_dropout").removesuffix("_careful")
+        rule = {}
+        if name.endswith("_careful"):
+            temperature = self.classification()[arch][str(seed)]["temperature"]
+            rule = {**self.safe_rule()["chosen"], "temperature": temperature}
+        return Driver(
+            self.checkpoint(arch, seed),
+            dropout=name.endswith("_dropout"),
+            device=self.device,
+            delay=delay,
+            safe_rule=rule,
+        )
+
+    def driving(self) -> dict[str, list[dict]]:
         """Run all conditions and return the results of all seeds together."""
-        newer, rule = self.newer_model(), self.safe_rule()["chosen"]
-        runs: dict[str, list[dict]] = {}
-        for arch in self.settings["models"]:
-            runs[arch] = []
-        runs.update({f"{BASELINE}_dropout": [], f"{newer}_careful": [], "true_labels": []})
+        names = [*self.settings["models"], f"{BASELINE}_dropout"]
+        names += [f"{self.newer_model()}_careful", "true_labels"]
+        runs: dict[str, list[dict]] = {name: [] for name in names}
         for seed in self.seeds:
-            for arch in self.settings["models"]:
-                driver = Driver(self.checkpoint(arch, seed), device=self.device)
-                runs[arch] += self.drive(arch, driver, seed)
-            driver = Driver(self.checkpoint(BASELINE, seed), dropout=True, device=self.device)
-            runs[f"{BASELINE}_dropout"] += self.drive(f"{BASELINE}_dropout", driver, seed)
-            temperature = self.classification()[newer][str(seed)]["temperature"]
-            careful = {**rule, "temperature": temperature}
-            driver = Driver(self.checkpoint(newer, seed), device=self.device, safe_rule=careful)
-            runs[f"{newer}_careful"] += self.drive(f"{newer}_careful", driver, seed)
-            runs["true_labels"] += self.drive("true_labels", Driver(), seed)
+            for name in names:
+                runs[name] += self.drive(name, self.driver(name, seed), seed)
+        return runs
+
+    def delayed_driving(self) -> dict[str, dict[float, list[dict]]]:
+        """The first and last step of the investigation again, with a delay before the motors."""
+        names = [f"{BASELINE}_dropout", f"{self.newer_model()}_careful", "true_labels"]
+        undelayed = self.driving()
+        runs = {name: {0.0: undelayed[name]} for name in names}
+        for delay in self.settings["delays"]:
+            for name in names:
+                runs[name][delay] = []
+                for seed in self.seeds:
+                    driver = self.driver(name, seed, delay)
+                    runs[name][delay] += self.drive(f"delay_{delay}/{name}", driver, seed)
         return runs
 
     # Deployment
@@ -378,16 +400,24 @@ class Benchmark:
         training, classes, runs = self.training(), self.classification(), self.driving()
         deploy, robust, newer = self.deployment(), self.robustness(), self.newer_model()
         n = self.settings["layouts_per_seed"]
-        driving = {}
-        for name, results in runs.items():
+
+        def describe(results: list[dict]) -> dict:
             blocks = [results[i : i + n] for i in range(0, len(results), n)]
-            driving[name] = {
+            return {
                 **summarize(results),
                 "intervals": rate_intervals(results),
                 "by_seed": {
                     rate: spread([f(block) for block in blocks]) for rate, f in RATES.items()
                 },
             }
+
+        def describe_delay(results: list[dict]) -> dict:
+            blocks = [results[i : i + n] for i in range(0, len(results), n)]
+            late = [sum(bool(r["late_stop"]) for r in block) / n for block in blocks]
+            touched = sum(r["hit"] == "destination" for r in results)
+            return {**describe(results), "late_share": spread(late), "touched_destination": touched}
+
+        driving = {name: describe(results) for name, results in runs.items()}
         steps = [f"{BASELINE}_dropout", BASELINE, newer, f"{newer}_careful"]
         result = {
             "note": "Computer-generated images and simulated driving, added in 2026. The intervals "
@@ -425,6 +455,10 @@ class Benchmark:
                     f"{a} -> {b}": change_intervals(runs[a], runs[b])
                     for a, b in [*zip(steps, steps[1:]), (steps[0], steps[-1])]
                 },
+            },
+            "delay": {
+                name: {str(delay): describe_delay(rs) for delay, rs in by_delay.items()}
+                for name, by_delay in self.delayed_driving().items()
             },
             "export": deploy["export"],
             "classes": list(CLASS_NAMES),

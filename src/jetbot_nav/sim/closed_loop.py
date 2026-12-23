@@ -19,7 +19,7 @@ import argparse
 import json
 import math
 import multiprocessing
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -94,8 +94,11 @@ class Trial:
         index: int,
         policy: Callable[[Sequence[float]], Action] = choose_action,
         stream: int = TRIAL_STREAM,
+        delay: float = 0.0,
     ) -> None:
         self.cfg, self.index, self.policy = cfg, index, policy
+        self.delay_steps = round(delay * cfg.decision_rate)
+        self.waiting: deque[Action] = deque()  # decided, but not yet sent to the motors
         self.scene, pose, self.rng = start_trial(cfg, index, stream)
         self.robot = SimRobot(pose, cfg, self.rng)
         self.path = [pose]
@@ -104,14 +107,20 @@ class Trial:
         self.hit: str | None = None
         self.past_due: float | None = None  # meters driven since the robot should have stopped
 
-    def step(self, probabilities: Sequence[float]) -> Action:
-        """Apply one decision and move the robot."""
+    def step(self, probabilities: Sequence[float]) -> Action | None:
+        """Make one decision, apply the one that is due now, and move the robot.
+
+        With a delay, the motors follow a decision that was made on an older image. Until the
+        first decision arrives, the robot stands still and the applied action is None.
+        """
         cfg, scene, dt = self.cfg, self.scene, 1 / self.cfg.decision_rate
         before = self.robot.pose
         if self.past_due is None and label_pose(scene, before, cfg) == "stop":
             self.past_due = 0.0
-        action = self.policy(probabilities)
-        apply_action(self.robot, action)
+        self.waiting.append(self.policy(probabilities))
+        action = self.waiting.popleft() if len(self.waiting) > self.delay_steps else None
+        if action is not None:
+            apply_action(self.robot, action)
         self.robot.advance(dt)
         pose = self.robot.pose
         self.path.append(pose)
@@ -161,7 +170,9 @@ def run_side_by_side(trials: list[Trial], decide: Decide, frames: list | None = 
     while running:
         for trial, probabilities, image in zip(running, *decide(running)):
             action = trial.step(probabilities)
-            if frames is not None and image is not None and trial is trials[0]:
+            if frames is None or image is None or action is None:
+                continue
+            if trial is trials[0]:
                 frames.append(draw_frame(trial.scene, trial.cfg, trial.path, image, action))
         running = [t for t in running if t.outcome is None]
     return [t.result() for t in trials]
@@ -215,6 +226,7 @@ class Driver:
     dropout: bool = False  # leave dropout on while driving, as in 2022
     mistakes: float = 0.0
     device: str = "cpu"
+    delay: float = 0.0  # seconds between taking an image and moving the motors
     safe_rule: dict = field(default_factory=dict)  # settings of SafePolicy; empty: original rule
 
     def policy(self) -> Callable[[Sequence[float]], Action]:
@@ -231,7 +243,7 @@ def _simulate(connection, cfg: SimConfig, driver: Driver, layouts: list[int], st
 
     connection.send(("ready", None))
     decide = ask_main_process if driver.checkpoint else perfect_decider(driver.mistakes)
-    trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
+    trials = [Trial(cfg, index, driver.policy(), stream, driver.delay) for index in layouts]
     connection.send(("results", run_side_by_side(trials, decide)))
 
 
@@ -281,7 +293,7 @@ def run_trials(
         decide = perfect_decider(driver.mistakes)
         if driver.checkpoint:
             decide = model_decider(driver.checkpoint, driver.device, driver.dropout)
-        trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
+        trials = [Trial(cfg, index, driver.policy(), stream, driver.delay) for index in layouts]
         return run_side_by_side(trials, decide)
     model = load_checkpoint(driver.checkpoint, driver.device)[0] if driver.checkpoint else None
     count = min(workers, len(layouts))
@@ -412,6 +424,9 @@ def main(argv: list[str] | None = None) -> None:
         help="with --true-labels: share of decisions that swap blocked and free",
     )
     parser.add_argument("--dropout", action="store_true", help="leave dropout on, as in 2022")
+    parser.add_argument(
+        "--delay", type=float, default=0.0, help="seconds between an image and the motors"
+    )
     parser.add_argument("--device", default="cpu", help="cpu, cuda or mps")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--trials", type=int, help="override the number of trials in the config")
@@ -421,7 +436,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     cfg = SimConfig.load(args.config)
-    driver = Driver(args.checkpoint, args.dropout, args.mistakes, args.device)
+    driver = Driver(args.checkpoint, args.dropout, args.mistakes, args.device, args.delay)
     layouts = range(args.trials or cfg.trials)
     results = run_trials(cfg, driver, layouts, args.workers)
     summary = summarize(results)
@@ -436,7 +451,7 @@ def main(argv: list[str] | None = None) -> None:
         Path(args.output).write_text(text + "\n")
     if args.gif and args.checkpoint:
         reached = [r["layout"] for r in results if r["outcome"] == "reached"]
-        trial = Trial(cfg, reached[0] if reached else 0, driver.policy())
+        trial = Trial(cfg, reached[0] if reached else 0, driver.policy(), delay=driver.delay)
         decide = model_decider(args.checkpoint, args.device, args.dropout)
         replay = save_gif(cfg, trial, decide, args.gif)
         print(f"GIF: layout {replay['layout']}, {replay['outcome']}, {replay['seconds']} s")

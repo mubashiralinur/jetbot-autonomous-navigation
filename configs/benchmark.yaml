@@ -1,5 +1,5 @@
 # The 2026 investigation and model comparison. Every choice below was fixed before the
-# final runs. Simulator and training settings come from default.yaml.
+# final runs, except where noted. Simulator and training settings come from default.yaml.
 seeds: [42, 43, 44]       # change training only; all runs share the same images and split
 
 models:                   # learning rates to try with the first seed; validation accuracy decides
@@ -19,3 +19,11 @@ safe_rule:
 
 export: mobilenet_v3_small   # the only small network of the three
 latency_repeats: 200
+
+# Seconds between taking an image and moving the motors. Added after the main results, because
+# the simulator had almost no late stops and no delay. The values and the measures were fixed
+# before the delayed runs: small, medium and large, since the delay of the 2022 robot is unknown.
+# Main measures, both out of all trials: late stops and collisions. One step is 0.2 s, in which
+# the robot drives 1.9 cm, so from 0.6 s even perfect labels are late by the 5 cm rule. The runs
+# with true labels show this effect of the definition.
+delays: [0.2, 0.4, 0.8]

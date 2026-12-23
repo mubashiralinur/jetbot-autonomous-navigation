@@ -199,6 +199,22 @@ def test_touching_the_destination_is_a_collision_and_a_late_stop(scene):
     assert result["late_stop"] is True
 
 
+def test_delay_makes_the_motors_follow_older_decisions():
+    decisions = [Action.FORWARD, Action.FORWARD, Action.STOP, Action.STOP, Action.STOP]
+    scores = {Action.FORWARD: [0, 1, 0], Action.STOP: [0, 0, 1]}
+    trial = Trial(CFG, 0, delay=0.4)
+    assert [trial.step(scores[d]) for d in decisions] == [None, None, *decisions[:3]]
+    moved = [a != b for a, b in zip(trial.path, trial.path[1:])]
+    assert moved == [False, False, True, True, False]
+
+
+def test_delay_causes_late_stops_even_with_perfect_labels():
+    on_time = summarize(run_trials(CFG, Driver(), range(8), workers=0))
+    delayed = summarize(run_trials(CFG, Driver(delay=0.8), range(8), workers=0))
+    assert on_time["stop_due"] > 0 and on_time["late_stops"] == 0
+    assert delayed["late_stops"] > 0
+
+
 def test_late_stop_rate_only_counts_trials_with_a_stop_due():
     row = {"outcome": "timeout", "hit": None, "seconds": 300.0, "gap_cm": 80.0}
     late = {"outcome": "reached", "hit": None, "seconds": 10.0, "gap_cm": 20.0, "late_stop": True}
