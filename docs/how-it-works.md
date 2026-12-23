@@ -32,6 +32,13 @@ too (for example `run03__0012.jpg`). Otherwise, the test score will look better 
 - **Training settings from 2022:** SGD, learning rate 0.001, momentum 0.9, batch size 16, 40 epochs.
 - **Output:** softmax turns the three scores into probabilities.
 
+Two newer networks were added in 2026 for comparison. `--arch` in the training command selects them:
+
+- **MobileNetV3-Small**, pretrained on ImageNet: a small network made for phones. All layers are
+  trained.
+- **DINOv2-small**: a vision transformer pretrained without labels. It stays frozen, and only a
+  linear layer on top is trained.
+
 ## 3. Decision
 
 `policy.py` holds the whole rule: the class with the highest probability picks the action. The
@@ -49,6 +56,16 @@ The rule looks at one image at a time and has no memory. This has consequences:
   repeating the same loop.
 - **Stopping is not final.** After a `stop`, the next image can be classified differently and the
   robot drives off again. The 2022 code behaved the same way.
+
+**The careful rule (added in 2026).** `SafePolicy` in `policy.py` is an optional second rule for
+the comparison. It differs in three ways:
+
+1. **Calibrated confidence.** The probabilities are softened or sharpened by one number, the
+   temperature, so that "90% sure" is right about 90% of the time. The number is fitted on the
+   validation images.
+2. **Smoothing.** It averages the probabilities of the last few images.
+3. **Drive only when sure.** If the average for `free` is below a threshold, the robot turns left
+   instead. Turning on the spot cannot hit anything.
 
 ## 4. Simulator (added in 2026)
 
@@ -83,7 +100,33 @@ destination. Five times per simulated second it renders an image, runs the model
 | stopped elsewhere | stood still for 1 s anywhere else |
 | timeout | did none of these within 300 s |
 
+**Late stops.** The thesis reports late stopping but does not define it. In the simulator, a stop is
+due at the first moment when the true label is `stop`. It is late if the robot drives more than 5 cm
+further (about half a second) before standing still, or touches the vase. Driving past the vase also
+counts. The rate covers only trials in which a stop was due.
+
 Training scenes and trial layouts use separate random streams, so no trial layout was seen in
 training. The `--true-labels` option replaces the model with the geometric labels. It shows how far
 the driving rule alone gets when every image is classified correctly. Adding `--mistakes 0.05` swaps
 `blocked` and `free` in 5% of those decisions. The results are in [results.md](results.md).
+
+## 5. Experiments (added in 2026)
+
+One command runs everything: `python -m jetbot_nav.sim.benchmark`. The settings are in
+[`configs/benchmark.yaml`](../configs/benchmark.yaml) and were committed before the final runs.
+
+- **Same conditions for all:** the three networks use the same training images, the same split and
+  the same layouts. Each is trained with 3 seeds, and each seed drives 100 layouts.
+- **Learning rate:** AlexNet keeps its 2022 value. The newer networks try three values with the first
+  seed, and the validation accuracy decides.
+- **New test data:** I had already seen results on the first test images and layouts. The comparison
+  therefore uses 300 new images and 300 new layouts, which were used once.
+- **The careful rule** is tuned on 50 of the old layouts. The setting with the most clean stops wins:
+  the vase reached, no collision, not late.
+- **"Like 2022"** means the same network, training settings and driving rule as in the thesis, with
+  dropout left on while driving. It is not the original robot: the network is trained on simulated
+  images, and the training code is the corrected version.
+- **Robustness:** the test images are changed in five ways that never occur in training: half the
+  brightness, blur, strong noise, brightly colored obstacles and red obstacles.
+- **Intervals:** 95% Wilson intervals for single rates, and bootstrap intervals over the shared
+  layouts for changes between two runs.
