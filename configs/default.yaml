@@ -1,0 +1,56 @@
+# Training settings from the 2022 thesis (Appendix III), except where noted.
+data:
+  val_fraction: 0.15    # 2026: the thesis held out 50 images and had no validation set
+  test_fraction: 0.15
+  seed: 42              # 2026: the thesis code set no seed
+
+train:
+  epochs: 40
+  batch_size: 16
+  learning_rate: 0.001
+  momentum: 0.9
+  pretrained: true      # start from ImageNet weights
+  num_workers: 0        # 4 in the thesis; changes speed only
+
+# Simulator (added in 2026). Units are metres, seconds and degrees.
+# The thesis gives no arena, obstacle or speed measurements. These are estimates,
+# fixed before the first training run.
+sim:
+  seed: 2026
+  scenes: 300             # each scene gives one blocked, one free and one stop image
+
+  # Arena and objects. Ranges are sampled uniformly.
+  arena_width: [2.0, 3.0]
+  arena_depth: [1.5, 2.0]
+  border_band: 0.10       # dark band around the arena; the robot must not enter it
+  obstacle_count: [3, 6]
+  obstacle_radius: [0.04, 0.08]
+  obstacle_height: [0.07, 0.25]
+  destination_radius: 0.05
+  destination_height: [0.20, 0.28]
+  min_gap: 0.30           # free space between any two objects
+
+  # Robot and camera
+  robot_radius: 0.10
+  camera_forward: 0.08    # camera position ahead of the robot's centre
+  camera_height: [0.08, 0.12]
+  camera_pitch: [5, 15]   # downward tilt
+  field_of_view: 160      # diagonal; the thesis lists a 160 degree lens
+
+  # Labels, checked in this order: stop, blocked, free
+  stop_distance: 0.30     # camera to destination surface
+  stop_angle: 30          # destination within this angle of straight ahead
+  block_distance: 0.25    # driving this far straight ahead would touch something
+  block_margin: 0.02
+
+  # Closed-loop trials
+  trials: 200
+  time_limit: 300         # the execution time listed in the thesis
+  decision_rate: 5        # images per second
+  full_speed: 0.8         # wheel speed at motor value 1.0
+  wheel_track: 0.12       # distance between the wheels
+  motion_noise: 0.05      # relative error of each movement
+  heading_noise: 1.0      # random turn per forward step
+  start_distance: 0.80    # minimum distance from start to destination
+  hold_time: 1.0          # a trial ends when the robot has stood still this long
+  reached_distance: 0.50  # ... and counts as reached within this distance

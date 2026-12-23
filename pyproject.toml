@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jetbot-nav"
+description = "Image-based obstacle avoidance and destination stopping for a JetBot-style robot"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Mubashir Ali Noor Qazi" }]
+dynamic = ["version"]
+dependencies = ["numpy", "pillow", "pyyaml", "torch>=2.0", "torchvision>=0.15"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "vermin"]
+
+[project.urls]
+Repository = "https://github.com/mubashiralinur/jetbot-autonomous-navigation"
+
+[tool.setuptools.dynamic]
+version = { attr = "jetbot_nav.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# The 2022 notebooks keep their original typos and syntax errors on purpose.
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip() without strict
+
+[tool.ruff.lint.per-file-ignores]
+# These files must stay compatible with Python 3.6, so newer syntax is not suggested.
+"src/jetbot_nav/model.py" = ["UP"]
+"src/jetbot_nav/policy.py" = ["UP"]
+"src/jetbot_nav/robot/*" = ["UP"]
