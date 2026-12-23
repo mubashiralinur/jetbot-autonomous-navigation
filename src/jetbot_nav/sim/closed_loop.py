@@ -27,11 +27,21 @@ from ..model import image_to_tensor, load_checkpoint, predict_probabilities
 from ..policy import CLASS_NAMES, Action, apply_action, choose_action
 from .generate import TRIAL_STREAM
 from .render import render
-from .scene import Pose, Scene, SimConfig, destination_view, label_pose, random_pose, random_scene
+from .scene import (
+    Box,
+    Pose,
+    Scene,
+    SimConfig,
+    destination_view,
+    label_pose,
+    random_pose,
+    random_scene,
+)
 
 OUTCOMES = ("reached", "collision", "stopped_elsewhere", "timeout")
-# Returns class probabilities for a scene, a pose and a camera image source.
-Decide = Callable[[Scene, Pose, Callable[[], np.ndarray]], list[float]]
+# Takes the scene, the robot's pose and a random generator for camera noise. Returns the
+# class probabilities and the camera image, or None if no image was needed.
+Decide = Callable[[Scene, Pose, np.random.Generator], tuple[list[float], np.ndarray | None]]
 
 
 class SimRobot:
@@ -78,18 +88,13 @@ def run_trial(cfg: SimConfig, index: int, decide: Decide, frames: list | None = 
     path, still = [pose], 0
     outcome, steps = "timeout", int(cfg.time_limit * cfg.decision_rate)
     for step in range(1, steps + 1):  # noqa: B007 (the last step is reported)
-        images: list[np.ndarray] = []
-
-        def camera(images: list = images) -> np.ndarray:
-            images.append(render(scene, robot.pose, cfg, rng))
-            return images[-1]
-
-        action = choose_action(decide(scene, robot.pose, camera))
+        probabilities, image = decide(scene, robot.pose, rng)
+        action = choose_action(probabilities)
         apply_action(robot, action)
         robot.advance(dt)
         path.append(robot.pose)
-        if frames is not None and images:
-            frames.append(draw_frame(scene, cfg, path, images[0], action))
+        if frames is not None and image is not None:
+            frames.append(draw_frame(scene, cfg, path, image, action))
 
         still = still + 1 if action is Action.STOP else 0
         if scene.clearance(robot.pose.x, robot.pose.y) < cfg.robot_radius:
@@ -102,11 +107,13 @@ def run_trial(cfg: SimConfig, index: int, decide: Decide, frames: list | None = 
     return {"layout": index, "outcome": outcome, "seconds": round(step * dt, 1)}
 
 
-def model_decider(checkpoint: str) -> Decide:
+def model_decider(cfg: SimConfig, checkpoint: str) -> Decide:
+    """Renders the camera image and classifies it."""
     model, _ = load_checkpoint(checkpoint)
 
-    def decide(scene: Scene, pose: Pose, camera: Callable[[], np.ndarray]) -> list[float]:
-        return predict_probabilities(model, image_to_tensor(camera()))[0]
+    def decide(scene: Scene, pose: Pose, rng: np.random.Generator):
+        image = render(scene, pose, cfg, rng)
+        return predict_probabilities(model, image_to_tensor(image))[0], image
 
     return decide
 
@@ -114,9 +121,9 @@ def model_decider(checkpoint: str) -> Decide:
 def perfect_decider(cfg: SimConfig) -> Decide:
     """Uses the true geometric label instead of a model, to test the driving rule alone."""
 
-    def decide(scene: Scene, pose: Pose, camera: Callable[[], np.ndarray]) -> list[float]:
+    def decide(scene: Scene, pose: Pose, rng: np.random.Generator):
         label = label_pose(scene, pose, cfg)
-        return [float(name == label) for name in CLASS_NAMES]
+        return [float(name == label) for name in CLASS_NAMES], None
 
     return decide
 
@@ -127,7 +134,7 @@ _worker: dict = {}
 def _start_worker(cfg: SimConfig, checkpoint: str | None) -> None:
     torch.set_num_threads(1)
     _worker["cfg"] = cfg
-    _worker["decide"] = model_decider(checkpoint) if checkpoint else perfect_decider(cfg)
+    _worker["decide"] = model_decider(cfg, checkpoint) if checkpoint else perfect_decider(cfg)
 
 
 def _run_in_worker(index: int) -> dict:
@@ -147,7 +154,7 @@ def run_trials(cfg: SimConfig, checkpoint: str | None, trials: int, workers: int
         "trials": trials,
         "counts": {name: counts[name] for name in OUTCOMES},
         "rates": {name: round(counts[name] / trials, 4) for name in OUTCOMES},
-        "median_seconds_when_reached": float(np.median(reached)) if reached else None,
+        "median_seconds_when_reached": round(float(np.median(reached)), 1) if reached else None,
         "layouts": results,
     }
 
@@ -176,7 +183,7 @@ def draw_frame(
         (*point(0, scene.depth), *point(scene.width, 0)), fill="#eceaf2", outline="black", width=3
     )
     for item in scene.obstacles:
-        if hasattr(item, "angle"):
+        if isinstance(item, Box):
             corners = [item.angle + math.pi / 4 + k * math.pi / 2 for k in range(4)]
             reach = item.radius * math.sqrt(2)
             draw.polygon(
@@ -208,7 +215,7 @@ def save_gif(
     chosen = next((r for r in results if r["outcome"] == "reached"), results[0])
     torch.set_num_threads(1)
     pictures: list[Image.Image] = []
-    replay = run_trial(cfg, chosen["layout"], model_decider(checkpoint), pictures)
+    replay = run_trial(cfg, chosen["layout"], model_decider(cfg, checkpoint), pictures)
     keep = pictures[:: math.ceil(len(pictures) / frames)] + pictures[-1:]
     small = [p.quantize(64) for p in keep]
     small[0].save(path, save_all=True, append_images=small[1:], duration=120, loop=0)

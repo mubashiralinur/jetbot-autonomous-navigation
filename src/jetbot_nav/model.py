@@ -63,11 +63,16 @@ def save_checkpoint(
     model: nn.Module,
     class_names: Sequence[str] = CLASS_NAMES,
     info: Optional[Dict[str, Any]] = None,
+    for_jetson: bool = False,
 ) -> None:
-    """Save weights and class names in the older file format that old PyTorch can read."""
+    """Save weights and class names.
+
+    `for_jetson=True` writes the file format from before PyTorch 1.6. Current PyTorch
+    refuses to open that format in its safe mode, so it is only meant for the robot.
+    """
     state = {key: value.cpu() for key, value in model.state_dict().items()}
     checkpoint = {"class_names": list(class_names), "state_dict": state, "info": info or {}}
-    torch.save(checkpoint, path, _use_new_zipfile_serialization=False)
+    torch.save(checkpoint, path, _use_new_zipfile_serialization=not for_jetson)
 
 
 def load_checkpoint(path: str, device: str = "cpu") -> Tuple[nn.Module, Dict[str, Any]]:

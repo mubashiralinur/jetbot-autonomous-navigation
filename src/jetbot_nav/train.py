@@ -72,7 +72,8 @@ def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
             best_accuracy, best_epoch = accuracy, epoch
             save_checkpoint(str(checkpoint), model, info={"epoch": epoch, "val_accuracy": accuracy})
 
-    best_model, _ = load_checkpoint(str(checkpoint), device)
+    best_model, info = load_checkpoint(str(checkpoint), device)
+    save_checkpoint(str(out / "best_model_jetson.pth"), best_model, info=info, for_jetson=True)
     test = compute_metrics(*predict_loader(best_model, loaders["test"]))
     metrics = {
         "best_epoch": best_epoch,
@@ -84,7 +85,7 @@ def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(f"\nbest epoch: {best_epoch} (chosen on the validation split)\ntest split:")
     print(format_metrics(test))
-    print(f"\nsaved {checkpoint}")
+    print(f"\nsaved {checkpoint} and best_model_jetson.pth (old file format, for the robot)")
     return metrics
 
 
