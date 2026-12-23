@@ -1,0 +1,58 @@
+{
+ "cpu": "Apple M1",
+ "threads": 4,
+ "models": {
+  "alexnet": {
+   "parameters": 57016131,
+   "file_mb": 228.1,
+   "median_ms": 10.37,
+   "p95_ms": 12.97
+  },
+  "mobilenet_v3_small": {
+   "parameters": 1520931,
+   "file_mb": 6.2,
+   "median_ms": 3.98,
+   "p95_ms": 4.12
+  },
+  "dinov2_small": {
+   "parameters": 21629955,
+   "file_mb": 86.6,
+   "median_ms": 23.43,
+   "p95_ms": 25.62
+  }
+ },
+ "export": {
+  "arch": "mobilenet_v3_small",
+  "cpu": "Apple M1",
+  "images": 300,
+  "versions": {
+   "PyTorch": {
+    "file_mb": 6.2,
+    "accuracy": 0.93,
+    "macro_f1": 0.9295,
+    "same_prediction_as_pytorch": 1.0,
+    "largest_score_difference": 0.0,
+    "median_ms": 3.98,
+    "p95_ms": 4.22
+   },
+   "ONNX": {
+    "file_mb": 6.4,
+    "accuracy": 0.93,
+    "macro_f1": 0.9295,
+    "same_prediction_as_pytorch": 1.0,
+    "largest_score_difference": 2.1e-05,
+    "median_ms": 2.0,
+    "p95_ms": 3.62
+   },
+   "ONNX INT8": {
+    "file_mb": 1.8,
+    "accuracy": 0.8567,
+    "macro_f1": 0.8571,
+    "same_prediction_as_pytorch": 0.8733,
+    "largest_score_difference": 13.020674,
+    "median_ms": 1.06,
+    "p95_ms": 1.07
+   }
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "alexnet": {
+  "learning_rate": 0.001,
+  "validation_accuracy_tried": {
+   "0.001": 0.9481
+  },
+  "validation_accuracy": {
+   "42": 0.9481,
+   "43": 0.9481,
+   "44": 0.9556
+  },
+  "mean_validation_accuracy": 0.9506
+ },
+ "mobilenet_v3_small": {
+  "learning_rate": 0.01,
+  "validation_accuracy_tried": {
+   "0.001": 0.963,
+   "0.003": 0.9704,
+   "0.01": 0.9778
+  },
+  "validation_accuracy": {
+   "42": 0.9778,
+   "43": 0.9778,
+   "44": 0.963
+  },
+  "mean_validation_accuracy": 0.9729
+ },
+ "dinov2_small": {
+  "learning_rate": 0.001,
+  "validation_accuracy_tried": {
+   "0.001": 0.9407,
+   "0.003": 0.9333,
+   "0.01": 0.9185
+  },
+  "validation_accuracy": {
+   "42": 0.9407,
+   "43": 0.9333,
+   "44": 0.9333
+  },
+  "mean_validation_accuracy": 0.9358
+ }
+}

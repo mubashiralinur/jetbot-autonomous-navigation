@@ -1,0 +1,1022 @@
+{
+ "note": "Computer-generated images and simulated driving, added in 2026. The intervals cover the choice of layouts, not the chance differences between trained networks.",
+ "seeds": [
+  42,
+  43,
+  44
+ ],
+ "test_images": 300,
+ "layouts_per_condition": 300,
+ "late_stop_distance_cm": 5.0,
+ "newer_model": "mobilenet_v3_small",
+ "careful_rule": {
+  "window": 5,
+  "forward_threshold": 0.5
+ },
+ "cpu": "Apple M1",
+ "models": {
+  "alexnet": {
+   "learning_rate": 0.001,
+   "accuracy": {
+    "mean": 0.9167,
+    "min": 0.91,
+    "max": 0.92,
+    "values": [
+     0.92,
+     0.91,
+     0.92
+    ]
+   },
+   "macro_f1": {
+    "mean": 0.9163,
+    "min": 0.9098,
+    "max": 0.9196,
+    "values": [
+     0.9195,
+     0.9098,
+     0.9196
+    ]
+   },
+   "calibration_error": {
+    "mean": 0.0622,
+    "min": 0.0543,
+    "max": 0.0665,
+    "values": [
+     0.0665,
+     0.0543,
+     0.0658
+    ]
+   },
+   "calibration_error_after": {
+    "mean": 0.0275,
+    "min": 0.02,
+    "max": 0.0402,
+    "values": [
+     0.0402,
+     0.0222,
+     0.02
+    ]
+   },
+   "robustness": {
+    "unchanged": {
+     "mean": 0.9167,
+     "min": 0.91,
+     "max": 0.92,
+     "values": [
+      0.92,
+      0.91,
+      0.92
+     ]
+    },
+    "darker": {
+     "mean": 0.8789,
+     "min": 0.7867,
+     "max": 0.9333,
+     "values": [
+      0.9333,
+      0.7867,
+      0.9167
+     ]
+    },
+    "blur": {
+     "mean": 0.8344,
+     "min": 0.8133,
+     "max": 0.85,
+     "values": [
+      0.85,
+      0.84,
+      0.8133
+     ]
+    },
+    "noise": {
+     "mean": 0.9111,
+     "min": 0.8867,
+     "max": 0.93,
+     "values": [
+      0.8867,
+      0.93,
+      0.9167
+     ]
+    },
+    "bright obstacles": {
+     "mean": 0.8789,
+     "min": 0.8633,
+     "max": 0.91,
+     "values": [
+      0.8633,
+      0.91,
+      0.8633
+     ]
+    },
+    "red obstacles": {
+     "mean": 0.8389,
+     "min": 0.8167,
+     "max": 0.8667,
+     "values": [
+      0.8167,
+      0.8667,
+      0.8333
+     ]
+    }
+   },
+   "parameters": 57016131,
+   "file_mb": 228.1,
+   "median_ms": 10.37,
+   "p95_ms": 12.97
+  },
+  "mobilenet_v3_small": {
+   "learning_rate": 0.01,
+   "accuracy": {
+    "mean": 0.9256,
+    "min": 0.91,
+    "max": 0.9367,
+    "values": [
+     0.93,
+     0.9367,
+     0.91
+    ]
+   },
+   "macro_f1": {
+    "mean": 0.9252,
+    "min": 0.9098,
+    "max": 0.9362,
+    "values": [
+     0.9295,
+     0.9362,
+     0.9098
+    ]
+   },
+   "calibration_error": {
+    "mean": 0.0529,
+    "min": 0.043,
+    "max": 0.0598,
+    "values": [
+     0.0598,
+     0.043,
+     0.0558
+    ]
+   },
+   "calibration_error_after": {
+    "mean": 0.0316,
+    "min": 0.0295,
+    "max": 0.0328,
+    "values": [
+     0.0328,
+     0.0295,
+     0.0326
+    ]
+   },
+   "robustness": {
+    "unchanged": {
+     "mean": 0.9256,
+     "min": 0.91,
+     "max": 0.9367,
+     "values": [
+      0.93,
+      0.9367,
+      0.91
+     ]
+    },
+    "darker": {
+     "mean": 0.9156,
+     "min": 0.9067,
+     "max": 0.9267,
+     "values": [
+      0.9267,
+      0.9133,
+      0.9067
+     ]
+    },
+    "blur": {
+     "mean": 0.9078,
+     "min": 0.8733,
+     "max": 0.93,
+     "values": [
+      0.92,
+      0.93,
+      0.8733
+     ]
+    },
+    "noise": {
+     "mean": 0.9078,
+     "min": 0.8967,
+     "max": 0.92,
+     "values": [
+      0.9067,
+      0.92,
+      0.8967
+     ]
+    },
+    "bright obstacles": {
+     "mean": 0.8855,
+     "min": 0.88,
+     "max": 0.8933,
+     "values": [
+      0.8833,
+      0.8933,
+      0.88
+     ]
+    },
+    "red obstacles": {
+     "mean": 0.84,
+     "min": 0.8267,
+     "max": 0.8533,
+     "values": [
+      0.8267,
+      0.84,
+      0.8533
+     ]
+    }
+   },
+   "parameters": 1520931,
+   "file_mb": 6.2,
+   "median_ms": 3.98,
+   "p95_ms": 4.12
+  },
+  "dinov2_small": {
+   "learning_rate": 0.001,
+   "accuracy": {
+    "mean": 0.8867,
+    "min": 0.8833,
+    "max": 0.89,
+    "values": [
+     0.8867,
+     0.89,
+     0.8833
+    ]
+   },
+   "macro_f1": {
+    "mean": 0.8867,
+    "min": 0.8839,
+    "max": 0.8891,
+    "values": [
+     0.887,
+     0.8891,
+     0.8839
+    ]
+   },
+   "calibration_error": {
+    "mean": 0.0424,
+    "min": 0.0332,
+    "max": 0.0513,
+    "values": [
+     0.0513,
+     0.0332,
+     0.0428
+    ]
+   },
+   "calibration_error_after": {
+    "mean": 0.0439,
+    "min": 0.0363,
+    "max": 0.0513,
+    "values": [
+     0.0513,
+     0.044,
+     0.0363
+    ]
+   },
+   "robustness": {
+    "unchanged": {
+     "mean": 0.8867,
+     "min": 0.8833,
+     "max": 0.89,
+     "values": [
+      0.8867,
+      0.89,
+      0.8833
+     ]
+    },
+    "darker": {
+     "mean": 0.8867,
+     "min": 0.88,
+     "max": 0.8933,
+     "values": [
+      0.8933,
+      0.88,
+      0.8867
+     ]
+    },
+    "blur": {
+     "mean": 0.8734,
+     "min": 0.8567,
+     "max": 0.8867,
+     "values": [
+      0.8767,
+      0.8867,
+      0.8567
+     ]
+    },
+    "noise": {
+     "mean": 0.8711,
+     "min": 0.8667,
+     "max": 0.8733,
+     "values": [
+      0.8733,
+      0.8733,
+      0.8667
+     ]
+    },
+    "bright obstacles": {
+     "mean": 0.88,
+     "min": 0.8667,
+     "max": 0.89,
+     "values": [
+      0.89,
+      0.8833,
+      0.8667
+     ]
+    },
+    "red obstacles": {
+     "mean": 0.8844,
+     "min": 0.88,
+     "max": 0.89,
+     "values": [
+      0.8833,
+      0.89,
+      0.88
+     ]
+    }
+   },
+   "parameters": 21629955,
+   "file_mb": 86.6,
+   "median_ms": 23.43,
+   "p95_ms": 25.62
+  }
+ },
+ "driving": {
+  "alexnet": {
+   "trials": 300,
+   "counts": {
+    "reached": 234,
+    "collision": 8,
+    "stopped_elsewhere": 0,
+    "timeout": 58
+   },
+   "rates": {
+    "reached": 0.78,
+    "collision": 0.0267,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.1933
+   },
+   "collisions_with": {
+    "obstacle": 7,
+    "edge": 1
+   },
+   "clean_stop_rate": 0.78,
+   "stop_due": 17,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 34.8,
+   "median_gap_cm_when_reached": 35.0,
+   "intervals": {
+    "reached": [
+     0.7297,
+     0.8232
+    ],
+    "collision": [
+     0.0136,
+     0.0517
+    ],
+    "late_stop": [
+     0.0,
+     0.1843
+    ],
+    "clean_stop": [
+     0.7297,
+     0.8232
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.78,
+     "min": 0.76,
+     "max": 0.8,
+     "values": [
+      0.78,
+      0.8,
+      0.76
+     ]
+    },
+    "collision": {
+     "mean": 0.0267,
+     "min": 0.01,
+     "max": 0.06,
+     "values": [
+      0.01,
+      0.01,
+      0.06
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.78,
+     "min": 0.76,
+     "max": 0.8,
+     "values": [
+      0.78,
+      0.8,
+      0.76
+     ]
+    }
+   }
+  },
+  "mobilenet_v3_small": {
+   "trials": 300,
+   "counts": {
+    "reached": 229,
+    "collision": 27,
+    "stopped_elsewhere": 0,
+    "timeout": 44
+   },
+   "rates": {
+    "reached": 0.7633,
+    "collision": 0.09,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.1467
+   },
+   "collisions_with": {
+    "obstacle": 14,
+    "edge": 13
+   },
+   "clean_stop_rate": 0.7633,
+   "stop_due": 8,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 34.0,
+   "median_gap_cm_when_reached": 36.4,
+   "intervals": {
+    "reached": [
+     0.7121,
+     0.8079
+    ],
+    "collision": [
+     0.0626,
+     0.1278
+    ],
+    "late_stop": [
+     0.0,
+     0.3244
+    ],
+    "clean_stop": [
+     0.7121,
+     0.8079
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.7633,
+     "min": 0.65,
+     "max": 0.87,
+     "values": [
+      0.87,
+      0.77,
+      0.65
+     ]
+    },
+    "collision": {
+     "mean": 0.09,
+     "min": 0.0,
+     "max": 0.26,
+     "values": [
+      0.01,
+      0.0,
+      0.26
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.7633,
+     "min": 0.65,
+     "max": 0.87,
+     "values": [
+      0.87,
+      0.77,
+      0.65
+     ]
+    }
+   }
+  },
+  "dinov2_small": {
+   "trials": 300,
+   "counts": {
+    "reached": 174,
+    "collision": 14,
+    "stopped_elsewhere": 66,
+    "timeout": 46
+   },
+   "rates": {
+    "reached": 0.58,
+    "collision": 0.0467,
+    "stopped_elsewhere": 0.22,
+    "timeout": 0.1533
+   },
+   "collisions_with": {
+    "obstacle": 14
+   },
+   "clean_stop_rate": 0.58,
+   "stop_due": 4,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 28.1,
+   "median_gap_cm_when_reached": 39.2,
+   "intervals": {
+    "reached": [
+     0.5235,
+     0.6345
+    ],
+    "collision": [
+     0.028,
+     0.0768
+    ],
+    "late_stop": [
+     0.0,
+     0.4899
+    ],
+    "clean_stop": [
+     0.5235,
+     0.6345
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.58,
+     "min": 0.46,
+     "max": 0.69,
+     "values": [
+      0.69,
+      0.46,
+      0.59
+     ]
+    },
+    "collision": {
+     "mean": 0.0467,
+     "min": 0.01,
+     "max": 0.11,
+     "values": [
+      0.01,
+      0.02,
+      0.11
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.58,
+     "min": 0.46,
+     "max": 0.69,
+     "values": [
+      0.69,
+      0.46,
+      0.59
+     ]
+    }
+   }
+  },
+  "alexnet_dropout": {
+   "trials": 300,
+   "counts": {
+    "reached": 241,
+    "collision": 5,
+    "stopped_elsewhere": 0,
+    "timeout": 54
+   },
+   "rates": {
+    "reached": 0.8033,
+    "collision": 0.0167,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.18
+   },
+   "collisions_with": {
+    "obstacle": 5
+   },
+   "clean_stop_rate": 0.8,
+   "stop_due": 26,
+   "late_stops": 1,
+   "late_stop_rate": 0.0385,
+   "median_seconds_when_reached": 35.0,
+   "median_gap_cm_when_reached": 33.7,
+   "intervals": {
+    "reached": [
+     0.7546,
+     0.8444
+    ],
+    "collision": [
+     0.0071,
+     0.0384
+    ],
+    "late_stop": [
+     0.0068,
+     0.1889
+    ],
+    "clean_stop": [
+     0.7511,
+     0.8413
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.8033,
+     "min": 0.75,
+     "max": 0.83,
+     "values": [
+      0.83,
+      0.75,
+      0.83
+     ]
+    },
+    "collision": {
+     "mean": 0.0167,
+     "min": 0.01,
+     "max": 0.03,
+     "values": [
+      0.01,
+      0.01,
+      0.03
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0417,
+     "min": 0.0,
+     "max": 0.125,
+     "values": [
+      0.125,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.8,
+     "min": 0.75,
+     "max": 0.83,
+     "values": [
+      0.82,
+      0.75,
+      0.83
+     ]
+    }
+   }
+  },
+  "mobilenet_v3_small_careful": {
+   "trials": 300,
+   "counts": {
+    "reached": 246,
+    "collision": 14,
+    "stopped_elsewhere": 0,
+    "timeout": 40
+   },
+   "rates": {
+    "reached": 0.82,
+    "collision": 0.0467,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.1333
+   },
+   "collisions_with": {
+    "obstacle": 5,
+    "edge": 9
+   },
+   "clean_stop_rate": 0.82,
+   "stop_due": 50,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 43.0,
+   "median_gap_cm_when_reached": 32.5,
+   "intervals": {
+    "reached": [
+     0.7726,
+     0.8593
+    ],
+    "collision": [
+     0.028,
+     0.0768
+    ],
+    "late_stop": [
+     0.0,
+     0.0714
+    ],
+    "clean_stop": [
+     0.7726,
+     0.8593
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.82,
+     "min": 0.77,
+     "max": 0.86,
+     "values": [
+      0.83,
+      0.86,
+      0.77
+     ]
+    },
+    "collision": {
+     "mean": 0.0467,
+     "min": 0.0,
+     "max": 0.14,
+     "values": [
+      0.0,
+      0.0,
+      0.14
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.82,
+     "min": 0.77,
+     "max": 0.86,
+     "values": [
+      0.83,
+      0.86,
+      0.77
+     ]
+    }
+   }
+  },
+  "true_labels": {
+   "trials": 300,
+   "counts": {
+    "reached": 199,
+    "collision": 0,
+    "stopped_elsewhere": 0,
+    "timeout": 101
+   },
+   "rates": {
+    "reached": 0.6633,
+    "collision": 0.0,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.3367
+   },
+   "collisions_with": {},
+   "clean_stop_rate": 0.6633,
+   "stop_due": 199,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 49.2,
+   "median_gap_cm_when_reached": 29.0,
+   "intervals": {
+    "reached": [
+     0.6081,
+     0.7144
+    ],
+    "collision": [
+     0.0,
+     0.0126
+    ],
+    "late_stop": [
+     0.0,
+     0.0189
+    ],
+    "clean_stop": [
+     0.6081,
+     0.7144
+    ]
+   },
+   "by_seed": {
+    "reached": {
+     "mean": 0.6633,
+     "min": 0.65,
+     "max": 0.68,
+     "values": [
+      0.68,
+      0.65,
+      0.66
+     ]
+    },
+    "collision": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "late_stop": {
+     "mean": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "values": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "mean": 0.6633,
+     "min": 0.65,
+     "max": 0.68,
+     "values": [
+      0.68,
+      0.65,
+      0.66
+     ]
+    }
+   }
+  }
+ },
+ "investigation": {
+  "steps": [
+   "alexnet_dropout",
+   "alexnet",
+   "mobilenet_v3_small",
+   "mobilenet_v3_small_careful"
+  ],
+  "changes": {
+   "alexnet_dropout -> alexnet": {
+    "reached": {
+     "change": -0.0233,
+     "interval": [
+      -0.06,
+      0.0167
+     ]
+    },
+    "collision": {
+     "change": 0.01,
+     "interval": [
+      -0.0067,
+      0.0267
+     ]
+    },
+    "late_stop": {
+     "change": -0.0385,
+     "interval": [
+      -0.125,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "change": -0.02,
+     "interval": [
+      -0.0567,
+      0.02
+     ]
+    }
+   },
+   "alexnet -> mobilenet_v3_small": {
+    "reached": {
+     "change": -0.0167,
+     "interval": [
+      -0.07,
+      0.0333
+     ]
+    },
+    "collision": {
+     "change": 0.0633,
+     "interval": [
+      0.03,
+      0.0967
+     ]
+    },
+    "late_stop": {
+     "change": 0.0,
+     "interval": [
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "change": -0.0167,
+     "interval": [
+      -0.07,
+      0.0333
+     ]
+    }
+   },
+   "mobilenet_v3_small -> mobilenet_v3_small_careful": {
+    "reached": {
+     "change": 0.0567,
+     "interval": [
+      0.0067,
+      0.1033
+     ]
+    },
+    "collision": {
+     "change": -0.0433,
+     "interval": [
+      -0.0733,
+      -0.0167
+     ]
+    },
+    "late_stop": {
+     "change": 0.0,
+     "interval": [
+      0.0,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "change": 0.0567,
+     "interval": [
+      0.0067,
+      0.1033
+     ]
+    }
+   },
+   "alexnet_dropout -> mobilenet_v3_small_careful": {
+    "reached": {
+     "change": 0.0167,
+     "interval": [
+      -0.0333,
+      0.07
+     ]
+    },
+    "collision": {
+     "change": 0.03,
+     "interval": [
+      0.0033,
+      0.0567
+     ]
+    },
+    "late_stop": {
+     "change": -0.0385,
+     "interval": [
+      -0.125,
+      0.0
+     ]
+    },
+    "clean_stop": {
+     "change": 0.02,
+     "interval": [
+      -0.0333,
+      0.0733
+     ]
+    }
+   }
+  }
+ },
+ "export": {
+  "arch": "mobilenet_v3_small",
+  "cpu": "Apple M1",
+  "images": 300,
+  "versions": {
+   "PyTorch": {
+    "file_mb": 6.2,
+    "accuracy": 0.93,
+    "macro_f1": 0.9295,
+    "same_prediction_as_pytorch": 1.0,
+    "largest_score_difference": 0.0,
+    "median_ms": 3.98,
+    "p95_ms": 4.22
+   },
+   "ONNX": {
+    "file_mb": 6.4,
+    "accuracy": 0.93,
+    "macro_f1": 0.9295,
+    "same_prediction_as_pytorch": 1.0,
+    "largest_score_difference": 2.1e-05,
+    "median_ms": 2.0,
+    "p95_ms": 3.62
+   },
+   "ONNX INT8": {
+    "file_mb": 1.8,
+    "accuracy": 0.8567,
+    "macro_f1": 0.8571,
+    "same_prediction_as_pytorch": 0.8733,
+    "largest_score_difference": 13.020674,
+    "median_ms": 1.06,
+    "p95_ms": 1.07
+   }
+  }
+ },
+ "classes": [
+  "blocked",
+  "free",
+  "stop"
+ ]
+}

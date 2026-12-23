@@ -1,0 +1,235 @@
+{
+ "arch": "mobilenet_v3_small",
+ "chosen": {
+  "window": 5,
+  "forward_threshold": 0.5
+ },
+ "tried": [
+  {
+   "window": 1,
+   "forward_threshold": 0.5,
+   "trials": 50,
+   "counts": {
+    "reached": 38,
+    "collision": 4,
+    "stopped_elsewhere": 1,
+    "timeout": 7
+   },
+   "rates": {
+    "reached": 0.76,
+    "collision": 0.08,
+    "stopped_elsewhere": 0.02,
+    "timeout": 0.14
+   },
+   "collisions_with": {
+    "obstacle": 4
+   },
+   "clean_stop_rate": 0.76,
+   "stop_due": 1,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 38.4,
+   "median_gap_cm_when_reached": 36.1
+  },
+  {
+   "window": 1,
+   "forward_threshold": 0.7,
+   "trials": 50,
+   "counts": {
+    "reached": 38,
+    "collision": 1,
+    "stopped_elsewhere": 1,
+    "timeout": 10
+   },
+   "rates": {
+    "reached": 0.76,
+    "collision": 0.02,
+    "stopped_elsewhere": 0.02,
+    "timeout": 0.2
+   },
+   "collisions_with": {
+    "obstacle": 1
+   },
+   "clean_stop_rate": 0.76,
+   "stop_due": 0,
+   "late_stops": 0,
+   "late_stop_rate": null,
+   "median_seconds_when_reached": 46.1,
+   "median_gap_cm_when_reached": 36.5
+  },
+  {
+   "window": 1,
+   "forward_threshold": 0.9,
+   "trials": 50,
+   "counts": {
+    "reached": 23,
+    "collision": 1,
+    "stopped_elsewhere": 0,
+    "timeout": 26
+   },
+   "rates": {
+    "reached": 0.46,
+    "collision": 0.02,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.52
+   },
+   "collisions_with": {
+    "obstacle": 1
+   },
+   "clean_stop_rate": 0.46,
+   "stop_due": 0,
+   "late_stops": 0,
+   "late_stop_rate": null,
+   "median_seconds_when_reached": 55.8,
+   "median_gap_cm_when_reached": 34.6
+  },
+  {
+   "window": 3,
+   "forward_threshold": 0.5,
+   "trials": 50,
+   "counts": {
+    "reached": 42,
+    "collision": 1,
+    "stopped_elsewhere": 0,
+    "timeout": 7
+   },
+   "rates": {
+    "reached": 0.84,
+    "collision": 0.02,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.14
+   },
+   "collisions_with": {
+    "obstacle": 1
+   },
+   "clean_stop_rate": 0.84,
+   "stop_due": 4,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 40.3,
+   "median_gap_cm_when_reached": 35.3
+  },
+  {
+   "window": 3,
+   "forward_threshold": 0.7,
+   "trials": 50,
+   "counts": {
+    "reached": 33,
+    "collision": 1,
+    "stopped_elsewhere": 0,
+    "timeout": 16
+   },
+   "rates": {
+    "reached": 0.66,
+    "collision": 0.02,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.32
+   },
+   "collisions_with": {
+    "obstacle": 1
+   },
+   "clean_stop_rate": 0.66,
+   "stop_due": 5,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 65.0,
+   "median_gap_cm_when_reached": 34.6
+  },
+  {
+   "window": 3,
+   "forward_threshold": 0.9,
+   "trials": 50,
+   "counts": {
+    "reached": 20,
+    "collision": 0,
+    "stopped_elsewhere": 0,
+    "timeout": 30
+   },
+   "rates": {
+    "reached": 0.4,
+    "collision": 0.0,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.6
+   },
+   "collisions_with": {},
+   "clean_stop_rate": 0.4,
+   "stop_due": 2,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 82.5,
+   "median_gap_cm_when_reached": 34.5
+  },
+  {
+   "window": 5,
+   "forward_threshold": 0.5,
+   "trials": 50,
+   "counts": {
+    "reached": 43,
+    "collision": 0,
+    "stopped_elsewhere": 0,
+    "timeout": 7
+   },
+   "rates": {
+    "reached": 0.86,
+    "collision": 0.0,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.14
+   },
+   "collisions_with": {},
+   "clean_stop_rate": 0.86,
+   "stop_due": 7,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 42.2,
+   "median_gap_cm_when_reached": 33.0
+  },
+  {
+   "window": 5,
+   "forward_threshold": 0.7,
+   "trials": 50,
+   "counts": {
+    "reached": 32,
+    "collision": 0,
+    "stopped_elsewhere": 0,
+    "timeout": 18
+   },
+   "rates": {
+    "reached": 0.64,
+    "collision": 0.0,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.36
+   },
+   "collisions_with": {},
+   "clean_stop_rate": 0.62,
+   "stop_due": 9,
+   "late_stops": 1,
+   "late_stop_rate": 0.1111,
+   "median_seconds_when_reached": 98.4,
+   "median_gap_cm_when_reached": 34.1
+  },
+  {
+   "window": 5,
+   "forward_threshold": 0.9,
+   "trials": 50,
+   "counts": {
+    "reached": 19,
+    "collision": 0,
+    "stopped_elsewhere": 0,
+    "timeout": 31
+   },
+   "rates": {
+    "reached": 0.38,
+    "collision": 0.0,
+    "stopped_elsewhere": 0.0,
+    "timeout": 0.62
+   },
+   "collisions_with": {},
+   "clean_stop_rate": 0.38,
+   "stop_due": 5,
+   "late_stops": 0,
+   "late_stop_rate": 0.0,
+   "median_seconds_when_reached": 97.4,
+   "median_gap_cm_when_reached": 32.9
+  }
+ ]
+}
