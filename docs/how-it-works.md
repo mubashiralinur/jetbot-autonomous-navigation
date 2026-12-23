@@ -126,7 +126,8 @@ One command runs everything: `python -m jetbot_nav.sim.benchmark`. The settings 
 - **"Like 2022"** means the same network, training settings and driving rule as in the thesis, with
   dropout left on while driving. It is not the original robot: the network is trained on simulated
   images, and the training code is the corrected version.
-- **Robustness:** the test images are changed in five ways that never occur in training: half the
+- **Robustness:** the test images are changed in five ways that go beyond the training images: half the
   brightness, blur, strong noise, brightly colored obstacles and red obstacles.
 - **Intervals:** 95% Wilson intervals for single rates, and bootstrap intervals over the shared
-  layouts for changes between two runs.
+  layouts for changes between two runs. Both cover the choice of layouts, not the chance differences
+  between trained networks. The results therefore also show each network.

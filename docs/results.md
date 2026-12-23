@@ -1,7 +1,7 @@
 # Results
 
-There are two sets of results. They come from different systems and cannot be compared with each
-other.
+The results from the real robot and from the simulator come from different systems and cannot be
+compared with each other.
 
 ## 1. Real robot, 2022
 
@@ -28,10 +28,128 @@ What to keep in mind:
 - **Not recorded:** classification accuracy, dataset size and training curves.
 
 The bugs listed in [thesis-notes.md](thesis-notes.md) also affected the live demo. Dropout was active
-while the robot was driving, which made its decisions noisier. How much this changed the results is
-unknown.
+while the robot was driving, which made its decisions noisier. How much this changed the 2022 results
+is unknown. Section 2 tests it in the simulator.
 
-## 2. Simulation, added in 2026
+## 2. Investigation and model comparison, 2026
+
+**These results come from computer-generated images.** They are not the original dataset and do not
+show how the real robot would perform. The rules are described in
+[how-it-works.md](how-it-works.md#4-simulator-added-in-2026). I committed them, and all settings,
+before the final runs. The table of the three models is in the
+[README](../README.md#simulation-results-added-2026).
+
+### Driving
+
+Each row has 300 trials: 3 separately trained networks with 100 new layouts each. All rows use the
+same layouts. The first four rows are the investigation, and each one keeps the changes above it.
+
+| Setup | Reached the vase | Collisions | Collisions per network | Stopped in the wrong place | Timeout | Late stops | Median distance to the vase |
+|---|---|---|---|---|---|---|---|
+| Like 2022: AlexNet, dropout left on | 241 (80.3%) | 5 (1.7%) | 1, 1, 3 | 0 | 54 | 1 of 26 | 33.7 cm |
+| Dropout off | 234 (78.0%) | 8 (2.7%) | 1, 1, 6 | 0 | 58 | 0 of 17 | 35.0 cm |
+| Newer model: MobileNetV3-Small | 229 (76.3%) | 27 (9.0%) | 1, 0, 26 | 0 | 44 | 0 of 8 | 36.4 cm |
+| Careful rule | 246 (82.0%) | 14 (4.7%) | 0, 0, 14 | 0 | 40 | 0 of 50 | 32.5 cm |
+| DINOv2-small, original rule | 174 (58.0%) | 14 (4.7%) | 1, 2, 11 | 66 | 46 | 0 of 4 | 39.2 cm |
+| True labels instead of a network | 199 (66.3%) | 0 (0.0%) | – | 0 | 101 | 0 of 199 | 29.0 cm |
+
+Changes from one step to the next, with 95% intervals:
+
+| Change | Collisions, percentage points | Reached, percentage points |
+|---|---|---|
+| Dropout off | +1.0 (−0.7 to +2.7) | −2.3 (−6.0 to +1.7) |
+| AlexNet to MobileNetV3-Small | +6.3 (+3.0 to +9.7) | −1.7 (−7.0 to +3.3) |
+| Original rule to careful rule | −4.3 (−7.3 to −1.7) | +5.7 (+0.7 to +10.3) |
+| All changes together | +3.0 (+0.3 to +5.7) | +1.7 (−3.3 to +7.0) |
+
+**The intervals are too narrow to compare the networks.** They cover the choice of layouts, but not
+the luck in training. That luck was large here: 26 of the 27 collisions of MobileNetV3-Small came
+from one of its three networks. I repeated that network's 100 trials, and every one came out the
+same, so it is a property of that network and not a glitch.
+
+What I conclude:
+
+- **Dropout:** no clear difference in the simulator. This does not show that it was harmless on the
+  real robot, only that I found no evidence that it caused the crashes.
+- **Newer model:** no improvement. Two of the three networks drove about as safely as AlexNet and one
+  was much worse. All three scored between 91.0% and 93.7% on the test images, so the accuracy did
+  not warn me clearly. That network did call more `blocked` images `free` (17 of 100, against 10
+  and 9).
+- **Careful rule:** the only change with a clear benefit, but again mostly in one network (26 to 14
+  collisions). In the 26 layouts where that network had crashed, it now reached the vase in 13,
+  crashed in 10 and ran out of time in 3. The rule changes calibration, smoothing and the threshold
+  together, so I cannot say which part helped.
+- **All changes together:** not clearly better than the setup like 2022. It reached the vase about as
+  often and had more collisions.
+
+### Late stops
+
+A stop is late if the robot drives more than 5 cm after it should have stopped, or touches the vase.
+This happened once in the 1,200 trials of the investigation.
+
+My definition turned out to have a weak point. A stop is only due once the camera is within 30 cm of
+the vase, but the networks usually stopped a few centimeters before that. So few trials count, and
+the rates are uncertain: 0 of 8 could still mean a true rate of up to about 32%.
+
+The simulator therefore did not reproduce the late stops of 2022, and I cannot explain them. One
+thing it leaves out is the delay between taking an image and moving the motors. A robot with such a
+delay keeps driving on an old image. This is an idea to test, not a finding.
+
+### Calibration and the careful rule
+
+Fitting one temperature on the validation images made the confidence of AlexNet and MobileNetV3-Small
+more realistic. The mean calibration error fell from 6.2% to 2.8% and from 5.3% to 3.2%.
+DINOv2-small did not improve (4.2% to 4.4%).
+
+I tried nine settings of the rule on 50 older layouts with one network. The best averaged the last 5
+images with a threshold of 0.5, which gave 86% clean stops. Higher thresholds made the robot turn
+too often and run out of time.
+
+### Changed images
+
+Accuracy on the same 300 test images after changes that are stronger than anything in training. Mean of 3 networks,
+lowest and highest in brackets. This tests single images, not driving.
+
+| Test images | AlexNet | MobileNetV3-Small | DINOv2-small |
+|---|---|---|---|
+| Unchanged | 91.7% (91.0 to 92.0) | 92.6% (91.0 to 93.7) | 88.7% (88.3 to 89.0) |
+| Darker | 87.9% (78.7 to 93.3) | 91.6% (90.7 to 92.7) | 88.7% (88.0 to 89.3) |
+| Blur | 83.4% (81.3 to 85.0) | 90.8% (87.3 to 93.0) | 87.3% (85.7 to 88.7) |
+| Noise | 91.1% (88.7 to 93.0) | 90.8% (89.7 to 92.0) | 87.1% (86.7 to 87.3) |
+| Bright obstacles | 87.9% (86.3 to 91.0) | 88.5% (88.0 to 89.3) | 88.0% (86.7 to 89.0) |
+| Red obstacles | 83.9% (81.7 to 86.7) | 84.0% (82.7 to 85.3) | 88.4% (88.0 to 89.0) |
+
+![Dot chart of the accuracy of the three models on unchanged, darker, blurred and noisy images and with bright or red obstacles](../assets/benchmark/robustness.png)
+
+- **AlexNet** lost most with blur. In the dark, one of its three networks fell to 78.7%.
+- **AlexNet and MobileNetV3-Small** both dropped to 84% with red obstacles. They probably rely on
+  the red color to find the vase.
+- **DINOv2-small** changed least, but started lower. While driving, it stopped in the wrong place in
+  66 of 300 trials. Only its last layer was trained here, which may explain this.
+
+### Smaller and faster versions
+
+MobileNetV3-Small, first network, on an Apple M1 processor. These speeds say nothing about a Jetson
+Nano.
+
+| Version | File | Accuracy | Same class as PyTorch | CPU time per image, median (p95) |
+|---|---|---|---|---|
+| PyTorch | 6.2 MB | 93.0% | 100.0% | 4.0 ms (4.2 ms) |
+| ONNX | 6.4 MB | 93.0% | 100.0% | 2.0 ms (3.6 ms) |
+| ONNX INT8 | 1.8 MB | 85.7% | 87.3% | 1.1 ms (1.1 ms) |
+
+ONNX gives the same class for all 300 images and takes half the time. INT8 is smaller and faster
+again, but loses 7.3 points of accuracy, so I would not use it without more work.
+
+### Files
+
+- [`results/benchmark/`](../results/benchmark/) has all metrics and the outcome of every trial.
+- `python -m jetbot_nav.sim.benchmark` repeats everything.
+
+## 3. First simulation run, 2026
+
+I ran this before the investigation above, with one AlexNet network and older test images and layouts.
+I keep it here because it explains why perfect labels do not lead to perfect driving.
 
 **These results come from computer-generated images.** They are not the original dataset and do not
 show how the real robot would perform. The rules and settings are described in

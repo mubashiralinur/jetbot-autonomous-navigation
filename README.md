@@ -1,6 +1,6 @@
 # JetBot Autonomous Navigation
 
-A small robot that avoids obstacles and stops at a red vase, using one camera and an image classifier.
+**A prototype robot that avoids obstacles and stops at a red vase, using one camera and an image classifier.**
 
 [![CI](https://github.com/mubashiralinur/jetbot-autonomous-navigation/actions/workflows/ci.yml/badge.svg)](https://github.com/mubashiralinur/jetbot-autonomous-navigation/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
@@ -10,16 +10,52 @@ A small robot that avoids obstacles and stops at a red vase, using one camera an
 
 *The robot at its destination, the red vase, during testing in 2022.*
 
-## What it does
+## The story
 
-This was our 2022 bachelor project in electrical engineering at NUML Islamabad. The robot has no map
-and no planned path. It looks at one camera image at a time, and a neural network decides whether to
-drive forward, turn left or stop. The interesting part is how far such a simple rule gets, and where
-it fails.
+**My 2022 robot sometimes crashed and often stopped too late. Why, and can I fix it using only one camera?**
 
-In 2026 I went back to the thesis, fixed several bugs in the training and evaluation code, added
-tests, and built a small simulator, because the original dataset, weights and robot are gone. **The
-cleaned code has not been run on the physical robot.**
+In 2022 our team built this robot. It worked much of the time, but it hit some obstacles and often
+stopped late: the thesis reports 74% and 77% for stopping at the destination. In 2026 I reread the
+code and found real mistakes, including dropout left on while driving and a wrong accuracy formula.
+The robot and the data are gone, so I built a simulator and changed one thing at a time.
+
+**The answer so far is only partial, and I have not fixed it yet.** In the simulator:
+
+- **Turning dropout off made no clear difference:** 5 collisions in 300 trials before, 8 after.
+- **A newer network did not help.** It was slightly more accurate on images, but one of its three
+  trained copies crashed in 26 of 100 trials. The other two crashed once in 200.
+- **A more careful driving rule helped the most.** With the newer network, it cut the collisions from
+  27 to 14 in 300 trials.
+- **No version clearly beat the 2022 setup.** Late stops almost never happened in the simulator, so I
+  still do not know why the real robot stopped late.
+
+![Two bar charts. Collisions: 1.7% for the setup like 2022, 2.7% with dropout off, 9.0% with the newer network and 4.7% with the careful rule. Late stops: 1 of 26, 0 of 17, 0 of 8 and 0 of 50](assets/benchmark/investigation.png)
+
+*Each step keeps the changes above it. A stop is late if the robot drives more than 5 cm after it
+should have stopped, or touches the vase. Most robots stopped a little early, so few trials count
+for late stops. The original robot cannot be retested, so this does not prove what caused the 2022
+crashes.*
+
+## The problem and how this can help
+
+Many simple robots follow a fixed path or react to a basic distance sensor. A fixed path fails when
+something is moved. A basic distance sensor can tell that something is there, but not what it is, so
+the robot cannot tell an obstacle from the place it is meant to reach.
+
+This project uses one camera instead. A small neural network learns from example pictures what is
+blocked, what is free and what the destination looks like. To use the robot in a new place, you
+collect new pictures and retrain it instead of writing new rules.
+
+It could be a starting point for:
+
+- **Hazardous places:** sending a robot where it is unsafe for people.
+- **Cleaning and indoor delivery:** moving around furniture and stopping at a chosen spot.
+- **People with limited mobility:** fetching or carrying small items.
+- **Students and hobbyists:** a small, readable example of the full path from pictures to a driving
+  robot, including the mistakes and how they were found.
+
+The first three are uses named in the thesis, not things this prototype was tested for. A real
+product would need more sensors and safety checks.
 
 ## How it works
 
@@ -43,8 +79,9 @@ flowchart LR
 | 1 | `free` | room to drive | drive forward |
 | 2 | `stop` | the destination right ahead | stop |
 
-We trained the network on images taken with the robot's own camera. The 2022 settings are still the
-defaults: SGD, learning rate 0.001, momentum 0.9, batch size 16 and 40 epochs. More detail is in
+The robot looks at one image at a time and has no map, no memory and no planned path. In 2022 we
+trained the network on images from the robot's own camera. Those settings are still the defaults:
+SGD, learning rate 0.001, momentum 0.9, batch size 16 and 40 epochs. More detail is in
 [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Photos from 2022
@@ -70,40 +107,49 @@ multiples of 20%. The thesis also describes collisions with some obstacles and l
 
 ## Simulation results (added 2026)
 
-Separate from the 2022 results above. The images are **computer-generated**, are not the original
-dataset, and do not show how the real robot would perform. I fixed the simulator's rules before the
-first training run and did not tune them afterwards.
+These are separate from the 2022 results. The images are **computer-generated**, are not the original
+dataset, and do not show how the real robot would perform. I fixed the rules before the final runs
+and did not tune the simulator towards the thesis figures.
 
-![Animated simulation: camera view on the left, map with the robot's path to the red vase on the right](assets/simulation/closed-loop-trial.gif)
+<!-- results-table:start -->
+| Model | Accuracy | Macro F1 | Reached the vase | Collisions | Late stops (of stops due) | Parameters | File | CPU time per image, median (p95) |
+|---|---|---|---|---|---|---|---|---|
+| AlexNet (2022) | 91.7% (91.0 to 92.0) | 91.6% (91.0 to 92.0) | 78.0% (76.0 to 80.0) | 2.7% (1.0 to 6.0) | 0 of 17 | 57.0 M | 228 MB | 10 ms (13 ms) |
+| MobileNetV3-Small | 92.6% (91.0 to 93.7) | 92.5% (91.0 to 93.6) | 76.3% (65.0 to 87.0) | 9.0% (0.0 to 26.0) | 0 of 8 | 1.5 M | 6 MB | 4 ms (4 ms) |
+| DINOv2-small | 88.7% (88.3 to 89.0) | 88.7% (88.4 to 88.9) | 58.0% (46.0 to 69.0) | 4.7% (1.0 to 11.0) | 0 of 4 | 21.6 M | 87 MB | 23 ms (26 ms) |
+<!-- results-table:end -->
 
-*One of the 150 trials that reached the vase (layout 0, 88 simulated seconds, sped up).*
+*Mean of 3 trained networks, with the lowest and highest in brackets. Accuracy is on 300 new images.
+Each network drove 100 new layouts, the same ones for all three models. Speed was measured on an
+Apple M1 processor and says nothing about a Jetson Nano.*
 
-**Image classification:** 91.9% on test images from scenes not used in training (124 of 135 correct).
+![Animated simulation: camera view on the left, map with the robot's path to the red vase on the right](assets/benchmark/driving.gif)
 
-**Driving:** the trained model drove a simulated robot through 200 random layouts it had never seen.
+*MobileNetV3-Small on the first new layout where it stopped cleanly at the vase, sped up.*
 
-| Outcome | Trained model | Perfect labels, same rule |
-|---|---|---|
-| Reached the destination | 75% | 68% |
-| Collision | 2% | 0% |
-| Stopped in the wrong place | 3% | 0% |
-| Timeout after 300 s | 20% | 32% |
+![Camera images above heatmaps for AlexNet and MobileNetV3-Small, three correct and three wrong predictions each](assets/benchmark/heatmaps.png)
 
-The second column replaces the network with the correct answer for every image. It shows that the
-driving rule itself is the main limit: without a map or memory, the robot can repeat the same loop
-until time runs out. The model probably does better because its occasional mistakes break these
-loops. [docs/results.md](docs/results.md) describes how I tested this.
+*Grad-CAM heatmaps: yellow areas mattered most for the decision. These are the first correct and the
+first wrong image of each class, not a selection.*
+
+**What I learned:** Better image accuracy did not mean safer driving, and training a network only once
+can mislead: two of the three MobileNets drove almost without collisions and the third did not. The
+driving rule matters as much as the network. Even with perfect labels, the robot ran out of time in
+101 of 300 layouts, because it has no memory and always turns left.
+
+[docs/results.md](docs/results.md) has every number, the tests with darker, blurred and noisy images,
+and the ONNX and INT8 versions.
 
 ## Quick start on a laptop
 
-You need Python 3.10 or later. No robot or GPU is required.
+You need Python 3.10 or later. No robot or graphics card is required.
 
 ```bash
 git clone https://github.com/mubashiralinur/jetbot-autonomous-navigation.git
 cd jetbot-autonomous-navigation
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+pip install -e ".[upgrade]"
 ```
 
 Then run the whole pipeline on a small **synthetic** dataset of drawn shapes. It only checks that
@@ -117,7 +163,7 @@ python -m jetbot_nav.predict data/demo/stop/synthetic_stop_000.jpg --checkpoint 
 ```
 
 The first training run downloads the pretrained AlexNet weights (233 MB). Add `--no-pretrained` to
-skip the download.
+skip the download, or `--arch mobilenet_v3_small` to train the smaller network (10 MB).
 
 **Your own images** go into one folder per class. Training makes the 70/15/15 split itself.
 
@@ -128,18 +174,21 @@ dataset/
   stop/      *.jpg
 ```
 
-To repeat the simulation:
+**To repeat the simulation results,** run one command. It makes the images, trains all networks, runs
+every experiment and draws the figures. The first line is a quick check that takes about a minute.
 
 ```bash
-python -m jetbot_nav.sim.generate --output data/sim
-python -m jetbot_nav.train --data data/sim --output runs/sim
-python -m jetbot_nav.sim.closed_loop --checkpoint runs/sim/best_model.pth
+python -m jetbot_nav.sim.benchmark --quick
+python -m jetbot_nav.sim.benchmark
 ```
 
-On my laptop (Apple M1), training took about 10 minutes and the 200 trials about 20 minutes. Add
-`--trials 20` for a quick look.
+The full run took about 2 hours and 20 minutes on my laptop (Apple M1). If it is interrupted, start it again and it
+continues where it stopped.
 
-To run the tests: `pip install -e ".[dev]"`, then `pytest`.
+**To try the demo app,** install `".[app]"` and follow [app/README.md](app/README.md). You pick a
+simulated scene or upload an image and see the probabilities, a heatmap and the chosen action.
+
+To run the tests: `pip install -e ".[dev,upgrade]"`, then `pytest`.
 
 ## Running on a JetBot
 
@@ -165,15 +214,18 @@ The full list, with corrections to the thesis text, is in
 - The robot was trained and tested in one arena, with few trials.
 - It hit some obstacles and often stopped late at the destination.
 - It always turns left, whatever the obstacle's position.
-- It does not search for the destination or plan a path, so it can miss it or drive in loops.
+- It has no memory and no path planning, so it can miss the destination or drive in loops.
 - The original dataset, trained weights and training curves are not available.
-- The simulator is simple, and its results do not transfer to the real robot.
+- The simulator is simple. For example, it has no delay between the camera and the motors, and its
+  results do not carry over to the real robot.
+- Three trained networks per model are too few to say which model drives best.
 
 ## Future work
 
-- Collect a new dataset in several rooms and test the cleaned code on a real JetBot.
-- Turn towards the side with more room instead of always left.
-- Remember where the destination was last seen, and search for it when it is out of view.
+- Add a delay between camera and motors to the simulator, to test one possible reason for late stops.
+- Train more copies of each network, and try the careful rule with AlexNet too.
+- Turn towards the side with more room, and remember where the destination was last seen.
+- Collect a new dataset in several rooms and test the code on a real JetBot.
 - Add a path planner such as A*. The thesis proposed informed graph search for shorter routes.
 
 ## My contributions
@@ -186,7 +238,8 @@ Ali" in the thesis. I was the main contributor to this project. In 2022 I worked
 - collecting the images and adding the `stop` class
 - training the model and writing the live demo
 
-In 2026 I published this repository with the corrected code, the tests and the simulator.
+In 2026 I published this repository with the corrected code, the tests, the simulator, the
+comparison with newer networks and the demo app.
 
 **Team:** this was a group project with Bilal Zafar, Hamza Farooq and Saba Haseeb, supervised by Engr. Faraz Ahmed.
 
