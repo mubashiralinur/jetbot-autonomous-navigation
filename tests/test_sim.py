@@ -3,8 +3,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from broken_worker import fails_to_start_twice
 
 from jetbot_nav.policy import Action
+from jetbot_nav.sim import closed_loop
 from jetbot_nav.sim import render as render_module
 from jetbot_nav.sim.closed_loop import (
     Driver,
@@ -232,3 +234,14 @@ def test_corruptions_keep_the_format_and_change_the_image():
         changed = change(image, np.random.default_rng(0))
         assert changed.shape == image.shape and changed.dtype == np.uint8
         assert not np.array_equal(changed, image)
+
+
+def test_worker_that_fails_to_start_is_started_again(tmp_path, monkeypatch):
+    marker = tmp_path / "tries"
+    marker.write_text("0")
+    monkeypatch.setattr(closed_loop, "_simulate", fails_to_start_twice)
+    assert len(closed_loop._start_workers([(str(marker),)])) == 1
+    assert marker.read_text() == "3"
+    marker.write_text("-5")
+    with pytest.raises(RuntimeError, match="could not be started"):
+        closed_loop._start_workers([(str(marker),)])

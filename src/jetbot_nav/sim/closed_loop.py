@@ -229,9 +229,37 @@ def _simulate(connection, cfg: SimConfig, driver: Driver, layouts: list[int], st
         connection.send(("images", np.stack(images)))
         return connection.recv(), images
 
+    connection.send(("ready", None))
     decide = ask_main_process if driver.checkpoint else perfect_decider(driver.mistakes)
     trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
     connection.send(("results", run_side_by_side(trials, decide)))
+
+
+def _start_workers(jobs: list[tuple], attempts: int = 3) -> list:
+    """Start one process per job and return the connections to them.
+
+    macOS can fail to start a process while the graphics chip is in use. The process then ends
+    before it runs any code, so it is safe to start it again.
+    """
+    context = multiprocessing.get_context("spawn")
+
+    def start(job: tuple):
+        ours, theirs = context.Pipe()
+        context.Process(target=_simulate, args=(theirs, *job), daemon=True).start()
+        theirs.close()  # so that a crashed worker raises an error here instead of hanging
+        return ours
+
+    connections = [start(job) for job in jobs]
+    for k, job in enumerate(jobs):
+        for attempt in range(1, attempts + 1):
+            try:
+                connections[k].recv()  # "ready"
+                break
+            except EOFError:
+                if attempt == attempts:
+                    raise RuntimeError("a worker process could not be started") from None
+                connections[k] = start(job)
+    return connections
 
 
 def run_trials(
@@ -256,16 +284,11 @@ def run_trials(
         trials = [Trial(cfg, index, driver.policy(), stream) for index in layouts]
         return run_side_by_side(trials, decide)
     model = load_checkpoint(driver.checkpoint, driver.device)[0] if driver.checkpoint else None
-    context = multiprocessing.get_context("spawn")
-    active, results = [], {}
-    for k in range(min(workers, len(layouts))):
-        ours, theirs = context.Pipe()
-        part = list(layouts[k::workers])
-        job = (theirs, cfg, driver, part, stream)
-        context.Process(target=_simulate, args=job, daemon=True).start()
-        theirs.close()  # so that a crashed worker raises an error here instead of hanging
-        active.append(ours)
-
+    count = min(workers, len(layouts))
+    active = _start_workers(
+        [(cfg, driver, list(layouts[k::workers]), stream) for k in range(count)]
+    )
+    results: dict[int, dict] = {}
     while active:
         waiting, batches = [], []
         for connection in active:
