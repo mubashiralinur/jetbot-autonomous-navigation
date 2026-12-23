@@ -60,7 +60,7 @@ class Pose:
     heading: float  # radians, counter-clockwise
 
     def ahead(self, distance: float) -> tuple[float, float]:
-        """The point this far straight ahead of the robot's centre."""
+        """The point this far straight ahead of the robot's center."""
         return (
             self.x + distance * math.cos(self.heading),
             self.y + distance * math.sin(self.heading),
@@ -128,17 +128,17 @@ class Scene:
         return min([edge] + [o.distance(x, y) for o in (self.destination, *self.obstacles)])
 
 
-def _grey(rng: np.random.Generator, low: float, high: float, spread: float) -> Color:
+def _gray(rng: np.random.Generator, low: float, high: float, spread: float) -> Color:
     base = rng.uniform(low, high)
     return tuple(float(np.clip(base + rng.uniform(-spread, spread), 0, 1)) for _ in range(3))
 
 
 def random_look(cfg: SimConfig, rng: np.random.Generator) -> Look:
     return Look(
-        floor=_grey(rng, 0.70, 0.92, 0.04),
-        band=_grey(rng, 0.08, 0.25, 0.03),
-        outside=_grey(rng, 0.35, 0.65, 0.05),
-        wall=_grey(rng, 0.40, 0.85, 0.06),
+        floor=_gray(rng, 0.70, 0.92, 0.04),
+        band=_gray(rng, 0.08, 0.25, 0.03),
+        outside=_gray(rng, 0.35, 0.65, 0.05),
+        wall=_gray(rng, 0.40, 0.85, 0.06),
         brightness=float(rng.uniform(0.70, 1.15)),
         tint=tuple(float(v) for v in rng.uniform(0.94, 1.06, 3)),
         light_angle=float(rng.uniform(0, 2 * math.pi)),
@@ -176,7 +176,7 @@ def random_scene(cfg: SimConfig, rng: np.random.Generator) -> Scene:
     for _ in range(int(rng.integers(cfg.obstacle_count[0], cfg.obstacle_count[1] + 1))):
         radius = float(rng.uniform(*cfg.obstacle_radius))
         height = float(rng.uniform(*cfg.obstacle_height))
-        color = _grey(rng, 0.05, 0.25, 0.04)
+        color = _gray(rng, 0.05, 0.25, 0.04)
         if rng.random() < 0.5:
             obstacles.append(Cylinder(*place(radius), radius, height, color))
         else:

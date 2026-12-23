@@ -118,11 +118,17 @@ def model_decider(cfg: SimConfig, checkpoint: str) -> Decide:
     return decide
 
 
-def perfect_decider(cfg: SimConfig) -> Decide:
-    """Uses the true geometric label instead of a model, to test the driving rule alone."""
+def perfect_decider(cfg: SimConfig, mistakes: float = 0.0) -> Decide:
+    """Uses the true geometric label instead of a model, to test the driving rule alone.
+
+    `mistakes` is the share of decisions in which `blocked` and `free` are swapped.
+    """
+    swap = {"blocked": "free", "free": "blocked", "stop": "stop"}
 
     def decide(scene: Scene, pose: Pose, rng: np.random.Generator):
         label = label_pose(scene, pose, cfg)
+        if mistakes and rng.random() < mistakes:
+            label = swap[label]
         return [float(name == label) for name in CLASS_NAMES], None
 
     return decide
@@ -131,26 +137,33 @@ def perfect_decider(cfg: SimConfig) -> Decide:
 _worker: dict = {}
 
 
-def _start_worker(cfg: SimConfig, checkpoint: str | None) -> None:
+def _start_worker(cfg: SimConfig, checkpoint: str | None, mistakes: float) -> None:
     torch.set_num_threads(1)
     _worker["cfg"] = cfg
-    _worker["decide"] = model_decider(cfg, checkpoint) if checkpoint else perfect_decider(cfg)
+    _worker["decide"] = (
+        model_decider(cfg, checkpoint) if checkpoint else perfect_decider(cfg, mistakes)
+    )
 
 
 def _run_in_worker(index: int) -> dict:
     return run_trial(_worker["cfg"], index, _worker["decide"])
 
 
-def run_trials(cfg: SimConfig, checkpoint: str | None, trials: int, workers: int) -> dict:
+def run_trials(
+    cfg: SimConfig, checkpoint: str | None, trials: int, workers: int, mistakes: float = 0.0
+) -> dict:
     """Run layouts 0 to trials-1. `checkpoint=None` uses the true labels."""
-    with ProcessPoolExecutor(
-        workers, initializer=_start_worker, initargs=(cfg, checkpoint)
-    ) as pool:
-        results = list(pool.map(_run_in_worker, range(trials)))
+    setup = (cfg, checkpoint, mistakes)
+    with ProcessPoolExecutor(workers, initializer=_start_worker, initargs=setup) as pool:
+        results = []
+        for result in pool.map(_run_in_worker, range(trials)):
+            results.append(result)
+            if len(results) % 20 == 0:
+                print(f"{len(results)} of {trials} layouts done", flush=True)
     counts = Counter(r["outcome"] for r in results)
     reached = [r["seconds"] for r in results if r["outcome"] == "reached"]
     return {
-        "decisions": "trained model" if checkpoint else "true labels (no model)",
+        "decisions": "trained model" if checkpoint else f"true labels, {mistakes:.0%} mistakes",
         "trials": trials,
         "counts": {name: counts[name] for name in OUTCOMES},
         "rates": {name: round(counts[name] / trials, 4) for name in OUTCOMES},
@@ -209,7 +222,7 @@ def draw_frame(
 
 
 def save_gif(
-    cfg: SimConfig, checkpoint: str, results: list[dict], path: str, frames: int = 90
+    cfg: SimConfig, checkpoint: str, results: list[dict], path: str, frames: int = 70
 ) -> dict:
     """Replay the first layout that reached the destination (or layout 0) as a GIF."""
     chosen = next((r for r in results if r["outcome"] == "reached"), results[0])
@@ -217,7 +230,7 @@ def save_gif(
     pictures: list[Image.Image] = []
     replay = run_trial(cfg, chosen["layout"], model_decider(cfg, checkpoint), pictures)
     keep = pictures[:: math.ceil(len(pictures) / frames)] + pictures[-1:]
-    small = [p.quantize(64) for p in keep]
+    small = [p.quantize(96, Image.Quantize.MAXCOVERAGE) for p in keep]  # keeps the small red dot
     small[0].save(path, save_all=True, append_images=small[1:], duration=120, loop=0)
     return replay
 
@@ -231,6 +244,12 @@ def main(argv: list[str] | None = None) -> None:
     group.add_argument(
         "--true-labels", action="store_true", help="replace the model with the geometric labels"
     )
+    parser.add_argument(
+        "--mistakes",
+        type=float,
+        default=0.0,
+        help="with --true-labels: share of decisions that swap blocked and free",
+    )
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--trials", type=int, help="override the number of trials in the config")
     parser.add_argument("--workers", type=int, default=4, help="parallel processes")
@@ -239,7 +258,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     cfg = SimConfig.load(args.config)
-    results = run_trials(cfg, args.checkpoint, args.trials or cfg.trials, args.workers)
+    trials = args.trials or cfg.trials
+    results = run_trials(cfg, args.checkpoint, trials, args.workers, args.mistakes)
     print(f"SIMULATION, decisions from: {results['decisions']}, {results['trials']} new layouts")
     for name in OUTCOMES:
         print(f"{name:<18} {results['counts'][name]:>4}  {results['rates'][name]:.1%}")

@@ -62,7 +62,7 @@ def test_random_scenes_keep_the_minimum_gap():
             )
 
 
-def test_destination_is_drawn_red_in_the_centre(scene):
+def test_destination_is_drawn_red_in_the_center(scene):
     image = render(scene, Pose(1.2, 1.0, 0.0), CFG, np.random.default_rng(0)).astype(int)
     red, green, blue = image[100:124, 107:117].reshape(-1, 3).mean(axis=0)
     assert image.shape == (224, 224, 3)

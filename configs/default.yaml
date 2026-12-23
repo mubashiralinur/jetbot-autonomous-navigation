@@ -12,7 +12,7 @@ train:
   pretrained: true      # start from ImageNet weights
   num_workers: 0        # 4 in the thesis; changes speed only
 
-# Simulator (added in 2026). Units are metres, seconds and degrees.
+# Simulator (added in 2026). Units are meters, seconds and degrees.
 # The thesis gives no arena, obstacle or speed measurements. These are estimates,
 # fixed before the first training run.
 sim:
@@ -32,7 +32,7 @@ sim:
 
   # Robot and camera
   robot_radius: 0.10
-  camera_forward: 0.08    # camera position ahead of the robot's centre
+  camera_forward: 0.08    # camera position ahead of the robot's center
   camera_height: [0.08, 0.12]
   camera_pitch: [5, 15]   # downward tilt
   field_of_view: 160      # diagonal; the thesis lists a 160 degree lens
@@ -48,7 +48,7 @@ sim:
   time_limit: 300         # the execution time listed in the thesis
   decision_rate: 5        # images per second
   full_speed: 0.8         # wheel speed at motor value 1.0
-  wheel_track: 0.12       # distance between the wheels
+  wheel_track: 0.12       # distance between the wheels; an estimate
   motion_noise: 0.05      # relative error of each movement
   heading_noise: 1.0      # random turn per forward step
   start_distance: 0.80    # minimum distance from start to destination
