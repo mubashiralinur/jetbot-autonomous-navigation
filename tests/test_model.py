@@ -5,6 +5,7 @@ from PIL import Image
 
 from jetbot_nav.data import eval_transform
 from jetbot_nav.model import (
+    ARCHITECTURES,
     build_model,
     image_to_tensor,
     load_checkpoint,
@@ -26,6 +27,40 @@ def random_image(seed=0):
 
 def test_output_has_one_score_per_class(model):
     assert model(torch.zeros(2, 3, 224, 224)).shape == (2, len(CLASS_NAMES))
+
+
+@pytest.mark.parametrize("arch", ARCHITECTURES)
+def test_every_network_has_three_outputs_and_survives_saving(arch, tmp_path):
+    if arch == "dinov2_small":
+        pytest.importorskip("timm")
+    torch.manual_seed(0)
+    network = build_model(arch=arch)
+    path = str(tmp_path / "model.pth")
+    save_checkpoint(path, network)
+    loaded, _ = load_checkpoint(path)
+    batch = image_to_tensor(random_image())
+    assert loaded.arch == arch
+    assert len(predict_probabilities(loaded, batch)[0]) == len(CLASS_NAMES)
+    assert predict_probabilities(loaded, batch) == predict_probabilities(network, batch)
+
+
+def test_only_the_last_layer_of_dinov2_is_trained():
+    pytest.importorskip("timm")
+    network = build_model(arch="dinov2_small")
+    trained = [n for n, p in network.named_parameters() if p.requires_grad]
+    assert trained == ["head.weight", "head.bias"]
+
+
+def test_unknown_network_is_rejected():
+    with pytest.raises(ValueError, match="unknown architecture"):
+        build_model(arch="resnet")
+
+
+def test_dropout_can_be_left_on_for_the_comparison_with_2022(model):
+    batch = image_to_tensor(random_image())
+    results = [predict_probabilities(model, batch, dropout=True) for _ in range(3)]
+    assert results[0] != results[1] or results[1] != results[2]
+    assert predict_probabilities(model, batch) == predict_probabilities(model, batch)
 
 
 def test_only_the_last_layer_differs_from_alexnet(model):

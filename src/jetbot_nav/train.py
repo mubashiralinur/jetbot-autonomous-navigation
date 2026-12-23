@@ -1,4 +1,4 @@
-"""Train AlexNet on a folder of blocked, free and stop images."""
+"""Train a network on a folder of blocked, free and stop images."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import yaml
 
 from .data import load_folder, make_loader, save_split, split_folder
 from .evaluate import compute_metrics, format_metrics, predict_loader
-from .model import build_model, load_checkpoint, save_checkpoint
+from .model import ARCHITECTURES, build_model, load_checkpoint, save_checkpoint
 from .policy import CLASS_NAMES
 
 
@@ -28,7 +28,8 @@ def seed_everything(seed: int) -> None:
 def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
     """Train, keep the best validation checkpoint and score it once on the test split."""
     settings, split_settings = config["train"], config["data"]
-    seed_everything(split_settings["seed"])
+    # The split seed stays fixed when `train.seed` changes, so all runs share the same images.
+    seed_everything(settings.get("seed", split_settings["seed"]))
     folder = load_folder(data)
     split = split_folder(folder, **split_settings)
     out = Path(output)
@@ -42,9 +43,11 @@ def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
         )
         for name in split
     }
-    model = build_model(len(CLASS_NAMES), pretrained=settings["pretrained"]).to(device)
+    arch = settings.get("arch", "alexnet")
+    model = build_model(len(CLASS_NAMES), settings["pretrained"], arch).to(device)
+    trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.SGD(
-        model.parameters(), lr=settings["learning_rate"], momentum=settings["momentum"]
+        trainable, lr=settings["learning_rate"], momentum=settings["momentum"]
     )
 
     checkpoint = out / "best_model.pth"
@@ -73,9 +76,11 @@ def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
             save_checkpoint(str(checkpoint), model, info={"epoch": epoch, "val_accuracy": accuracy})
 
     best_model, info = load_checkpoint(str(checkpoint), device)
-    save_checkpoint(str(out / "best_model_jetson.pth"), best_model, info=info, for_jetson=True)
+    if arch == "alexnet":  # old torchvision versions on the robot have no other model used here
+        save_checkpoint(str(out / "best_model_jetson.pth"), best_model, info=info, for_jetson=True)
     test = compute_metrics(*predict_loader(best_model, loaders["test"]))
     metrics = {
+        "arch": arch,
         "best_epoch": best_epoch,
         "val_accuracy": best_accuracy,
         "split_sizes": {name: len(indices) for name, indices in split.items()},
@@ -85,7 +90,9 @@ def train(data: str, output: str, config: dict, device: str = "cpu") -> dict:
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(f"\nbest epoch: {best_epoch} (chosen on the validation split)\ntest split:")
     print(format_metrics(test))
-    print(f"\nsaved {checkpoint} and best_model_jetson.pth (old file format, for the robot)")
+    print(f"\nsaved {checkpoint}")
+    if arch == "alexnet":
+        print("saved best_model_jetson.pth (old file format, for the robot)")
     return metrics
 
 
@@ -99,8 +106,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output", required=True, help="folder for the checkpoint and metrics")
     parser.add_argument("--config", default="configs/default.yaml")
     parser.add_argument("--epochs", type=int, help="override the number of epochs in the config")
+    parser.add_argument("--arch", choices=ARCHITECTURES, help="override the network in the config")
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument(
-        "--no-pretrained", action="store_true", help="skip the 233 MB ImageNet weight download"
+        "--no-pretrained", action="store_true", help="skip the download of pretrained weights"
     )
     args = parser.parse_args(argv)
 
@@ -109,7 +118,9 @@ def main(argv: list[str] | None = None) -> None:
         config["train"]["epochs"] = args.epochs
     if args.no_pretrained:
         config["train"]["pretrained"] = False
-    train(args.data, args.output, config, "cuda" if torch.cuda.is_available() else "cpu")
+    if args.arch:
+        config["train"]["arch"] = args.arch
+    train(args.data, args.output, config, args.device)
 
 
 if __name__ == "__main__":

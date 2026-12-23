@@ -52,11 +52,15 @@ def compute_metrics(predictions: torch.Tensor, labels: torch.Tensor) -> dict:
             "precision": round(correct / predicted, 4) if predicted else None,
             "recall": round(correct / actual, 4) if actual else None,
         }
+    f1 = [
+        2 * int(matrix[i, i]) / max(1, int(matrix[i].sum() + matrix[:, i].sum())) for i in range(n)
+    ]
     errors = count_errors(predictions, labels)
     return {
         "images": len(labels),
         "errors": errors,
         "accuracy": round(1 - errors / len(labels), 4),
+        "macro_f1": round(sum(f1) / n, 4),
         "per_class": per_class,
         "confusion_matrix": matrix.tolist(),
     }
@@ -66,6 +70,7 @@ def format_metrics(metrics: dict) -> str:
     lines = [
         f"accuracy: {metrics['accuracy']:.4f} "
         f"({metrics['images'] - metrics['errors']} of {metrics['images']} images)",
+        f"macro F1: {metrics['macro_f1']:.4f}",
         "",
         "class      precision  recall  images",
     ]

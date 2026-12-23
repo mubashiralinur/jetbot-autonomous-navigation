@@ -1,6 +1,15 @@
+import math
+
 import pytest
 
-from jetbot_nav.policy import CLASS_NAMES, Action, apply_action, choose_action
+from jetbot_nav.policy import (
+    CLASS_NAMES,
+    Action,
+    SafePolicy,
+    apply_action,
+    calibrate,
+    choose_action,
+)
 
 
 @pytest.mark.parametrize(
@@ -54,3 +63,35 @@ def test_apply_action_uses_the_2022_speeds():
     for action in (Action.LEFT, Action.FORWARD, Action.STOP):
         apply_action(robot, action)
     assert robot.calls == [("left", 0.1), ("forward", 0.12), ("stop", None)]
+
+
+def test_calibration_equals_dividing_the_scores():
+    scores = [2.0, 0.5, -1.0]
+    softmax = [math.exp(s) for s in scores]
+    softmax = [s / sum(softmax) for s in softmax]
+    expected = [math.exp(s / 3) for s in scores]
+    expected = [s / sum(expected) for s in expected]
+    assert calibrate(softmax, 3.0) == pytest.approx(expected)
+    with pytest.raises(ValueError, match="temperature"):
+        calibrate(softmax, 0)
+
+
+def test_careful_rule_turns_when_it_is_not_sure_enough_to_drive():
+    assert SafePolicy(window=1, forward_threshold=0.7)([0.3, 0.6, 0.1]) is Action.LEFT
+    assert SafePolicy(window=1, forward_threshold=0.7)([0.1, 0.8, 0.1]) is Action.FORWARD
+    assert SafePolicy(window=1, forward_threshold=0.7)([0.3, 0.1, 0.6]) is Action.STOP
+
+
+def test_careful_rule_averages_the_last_images():
+    policy = SafePolicy(window=3, forward_threshold=0.5)
+    assert policy([0.0, 1.0, 0.0]) is Action.FORWARD
+    assert policy([0.0, 0.4, 0.6]) is Action.FORWARD  # one odd image does not stop the robot
+    assert policy([0.0, 0.0, 1.0]) is Action.STOP
+    assert policy([0.0, 0.0, 1.0]) is Action.STOP
+
+
+def test_careful_rule_rejects_bad_settings_and_values():
+    with pytest.raises(ValueError):
+        SafePolicy(window=0)
+    with pytest.raises(ValueError):
+        SafePolicy()([0.5, float("nan"), 0.5])
