@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it as below."
+title: "JetBot autonomous navigation"
+type: software
+version: 1.0.0
+date-released: 2026-12-23
+license: MIT
+repository-code: "https://github.com/mubashiralinur/jetbot-autonomous-navigation"
+authors:
+  - family-names: "Qazi"
+    given-names: "Mubashir Ali Noor"
+  - family-names: "Zafar"
+    given-names: "Bilal"
+  - family-names: "Farooq"
+    given-names: "Hamza"
+  - family-names: "Haseeb"
+    given-names: "Saba"
+references:
+  - type: thesis
+    title: "Machine Learning Based Autonomous Robot"
+    thesis-type: "Bachelor's thesis (BE Electrical Engineering)"
+    year: 2022
+    month: 11
+    institution:
+      name: "National University of Modern Languages, Islamabad"
+    authors:
+      - family-names: "Zafar"
+        given-names: "Bilal"
+      - family-names: "Ali"
+        given-names: "Mubashir"
+      - family-names: "Farooq"
+        given-names: "Hamza"
+      - family-names: "Haseeb"
+        given-names: "Saba"
