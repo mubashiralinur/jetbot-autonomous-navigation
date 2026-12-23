@@ -8,7 +8,7 @@ import torch
 
 from jetbot_nav import explain
 from jetbot_nav.model import build_model, save_checkpoint
-from jetbot_nav.sim import benchmark
+from jetbot_nav.sim import benchmark, report
 
 
 def random_image(seed=0):
@@ -70,6 +70,33 @@ def test_change_intervals_compare_the_same_layouts():
     assert change["collision"] == {"change": 0.0, "interval": [0.0, 0.0]}
     with pytest.raises(AssertionError):
         benchmark.change_intervals(before, after[::-1])
+
+
+def test_intervals_are_not_zero_wide_when_nothing_happened():
+    low, high = benchmark.rate_intervals([trial(i) for i in range(300)])["collision"]
+    assert low == 0
+    assert 0.005 < high < 0.02
+
+
+def test_table_replaces_only_the_text_between_the_markers(tmp_path):
+    row = {"mean": 0.9, "min": 0.8, "max": 1.0}
+    model = {"accuracy": row, "macro_f1": row, "parameters": 1.5e6, "file_mb": 6.2}
+    summary = {
+        "models": {"alexnet": {**model, "median_ms": 5.0, "p95_ms": 7.0}},
+        "driving": {"alexnet": {"by_seed": dict.fromkeys(benchmark.RATES, row)}},
+    }
+    page = tmp_path / "page.md"
+    page.write_text(f"before\n{report.START}\nold\n{report.END}\nafter\n")
+    report.write_table(summary, page)
+    text = page.read_text()
+    assert text.startswith("before\n") and text.endswith("\nafter\n")
+    assert "old" not in text
+    assert "90.0% (80.0 to 100.0)" in text
+
+
+def test_heatmap_examples_follow_the_file_order():
+    labels, choices = [0, 0, 1, 1, 2, 2], [1, 0, 1, 1, 0, 2]
+    assert report.pick_examples(labels, choices) == [1, 2, 5, 0, 4]
 
 
 def test_quick_benchmark_runs_from_start_to_end(tmp_path):

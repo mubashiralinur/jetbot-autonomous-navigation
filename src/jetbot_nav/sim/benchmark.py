@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -79,13 +80,26 @@ def calibration_error(scores: torch.Tensor, labels: torch.Tensor, bins: int = 10
     return round(float(torch.stack(gaps).abs().sum()), 4)
 
 
-def rate_intervals(results: list[dict], samples: int = 2000) -> dict:
-    """95% bootstrap intervals of the collision, late-stop and clean-stop rates."""
-    return {name: _interval(rate, [results], samples) for name, rate in RATES.items()}
+def rate_intervals(results: list[dict]) -> dict:
+    """95% Wilson intervals. Unlike a bootstrap, they stay honest when nothing happened."""
+    intervals = {}
+    for name, rate in RATES.items():
+        n = len(results)
+        if name == "late_stop":
+            n = sum(r["late_stop"] is not None for r in results)
+        intervals[name] = wilson(rate(results), n) if n else [0.0, 1.0]
+    return intervals
+
+
+def wilson(share: float, n: int, z: float = 1.96) -> list[float]:
+    middle = share + z * z / (2 * n)
+    reach = z * math.sqrt(share * (1 - share) / n + z * z / (4 * n * n))
+    low, high = ((middle + side * reach) / (1 + z * z / n) for side in (-1, 1))
+    return [round(max(0.0, low), 4), round(min(1.0, high), 4)]
 
 
 def change_intervals(before: list[dict], after: list[dict], samples: int = 2000) -> dict:
-    """Change in each rate, with a 95% interval. Both runs must use the same layouts and seeds."""
+    """Change in each rate, with a 95% bootstrap interval over the shared layouts and seeds."""
     assert [r["layout"] for r in before] == [r["layout"] for r in after]
     return {
         name: {
@@ -102,6 +116,7 @@ def _late_rate(results: list[dict]) -> float:
 
 
 RATES: dict[str, Callable] = {
+    "reached": lambda rs: sum(r["outcome"] == "reached" for r in rs) / len(rs),
     "collision": lambda rs: sum(r["outcome"] == "collision" for r in rs) / len(rs),
     "late_stop": _late_rate,
     "clean_stop": lambda rs: sum(clean_stop(r) for r in rs) / len(rs),
