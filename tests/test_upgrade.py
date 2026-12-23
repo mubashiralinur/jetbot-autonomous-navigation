@@ -83,7 +83,13 @@ def test_table_replaces_only_the_text_between_the_markers(tmp_path):
     model = {"accuracy": row, "macro_f1": row, "parameters": 1.5e6, "file_mb": 6.2}
     summary = {
         "models": {"alexnet": {**model, "median_ms": 5.0, "p95_ms": 7.0}},
-        "driving": {"alexnet": {"by_seed": dict.fromkeys(benchmark.RATES, row)}},
+        "driving": {
+            "alexnet": {
+                "by_seed": dict.fromkeys(benchmark.RATES, row),
+                "late_stops": 2,
+                "stop_due": 9,
+            }
+        },
     }
     page = tmp_path / "page.md"
     page.write_text(f"before\n{report.START}\nold\n{report.END}\nafter\n")
@@ -92,6 +98,7 @@ def test_table_replaces_only_the_text_between_the_markers(tmp_path):
     assert text.startswith("before\n") and text.endswith("\nafter\n")
     assert "old" not in text
     assert "90.0% (80.0 to 100.0)" in text
+    assert "| 2 of 9 |" in text
 
 
 def test_heatmap_examples_follow_the_file_order():

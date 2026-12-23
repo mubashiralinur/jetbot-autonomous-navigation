@@ -34,19 +34,20 @@ def spread(row: dict) -> str:
 
 def model_table(summary: dict) -> str:
     lines = [
-        "| Model | Accuracy | Macro F1 | Reached the vase | Collisions | Late stops "
+        "| Model | Accuracy | Macro F1 | Reached the vase | Collisions | Late stops (of stops due) "
         "| Parameters | File | CPU time per image, median (p95) |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for arch, row in summary["models"].items():
-        drive = summary["driving"][arch]["by_seed"]
+        runs = summary["driving"][arch]
+        drive = runs["by_seed"]
         cells = [
             NAMES[arch],
             spread(row["accuracy"]),
             spread(row["macro_f1"]),
             spread(drive["reached"]),
             spread(drive["collision"]),
-            spread(drive["late_stop"]),
+            f"{runs['late_stops']} of {runs['stop_due']}",
             f"{row['parameters'] / 1e6:.1f} M",
             f"{row['file_mb']:.0f} MB",
             f"{row['median_ms']:.0f} ms ({row['p95_ms']:.0f} ms)",
@@ -87,47 +88,43 @@ def _axes(plt, columns: int, size: tuple[float, float], **options):
 
 
 def draw_investigation(summary: dict, path: str | Path) -> None:
-    """Collisions and late stops after each change, with 95% intervals."""
+    """Collisions and late stops after each change. Dots show the separately trained networks."""
     import matplotlib.pyplot as plt
 
     steps = [summary["driving"][name] for name in summary["investigation"]["steps"]]
-    panels = [
-        ("collision", "Collisions, % of all trials"),
-        ("late_stop", "Late stops, % of trials with a stop due"),
-    ]
-    figure, axes = _axes(plt, 2, (10.5, 3.9), sharey=True)
+    collisions = [(s["counts"]["collision"], s["trials"]) for s in steps]
+    late = [(s["late_stops"], s["stop_due"]) for s in steps]
+    networks = [s["by_seed"]["collision"]["values"] for s in steps]
+    limit = max(
+        5.0, 118 * max(max(v) for v in networks), 160 * max(n / max(1, of) for n, of in late)
+    )
+
+    figure, axes = _axes(plt, 2, (10.5, 4.1), sharey=True)
     rows = np.arange(len(steps))[::-1]
-    for ax, (rate, title) in zip(axes, panels):
-        values = np.array([100 * _pooled(s, rate) for s in steps])
-        low, high = 100 * np.array([s["intervals"][rate] for s in steps]).T
-        ax.barh(rows, values, height=0.45, color=COLORS["alexnet"])
-        errors = np.clip([values - low, high - values], 0, None)
-        ax.errorbar(values, rows, xerr=errors, fmt="none", ecolor=INK, elinewidth=1.2, capsize=3)
-        limit = min(118.0, max(5.0, 1.22 * high.max()))
-        ax.set_xticks([t for t in ax.get_xticks() if t <= 100])
-        for row, value, end in zip(rows, values, high):
-            ax.text(end + 0.02 * limit, row, f"{value:.1f}%", va="center", color=INK)
-        ax.set_xlim(0, limit)
+    panels = [("Collisions, % of all trials", collisions), ("Late stops, % of stops due", late)]
+    for ax, (title, cells) in zip(axes, panels):
+        rates = [100 * count / max(1, total) for count, total in cells]
+        ax.barh(rows, rates, height=0.4, color=COLORS["alexnet"])
+        for row, rate, (count, total) in zip(rows, rates, cells):
+            text = f"{rate:.1f}% ({count} of {total})"
+            ax.text(0, row + 0.27, text, va="bottom", color=INK, fontsize=10)
+        ax.set_xlim(-0.01 * limit, limit)
+        ax.set_ylim(-0.45, len(steps) - 0.35)
         ax.set_title(title, loc="left", fontsize=11.5, color=INK)
         ax.set_yticks(rows, step_names(summary), color=INK)
-    figure.text(
-        0.01,
-        0.01,
-        f"Simulation, {summary['layouts_per_condition']} trials per row. "
-        "Lines show 95% intervals. Lower is better.",
-        color=MUTED,
-        fontsize=9.5,
-    )
-    figure.tight_layout(rect=(0, 0.05, 1, 1))
+    offsets = np.linspace(0.12, -0.12, len(summary["seeds"]))  # so that equal dots stay visible
+    dots = [
+        (100 * v, row + d) for row, values in zip(rows, networks) for v, d in zip(values, offsets)
+    ]
+    axes[0].scatter(
+        *zip(*dots), s=34, color="white", edgecolor=INK, linewidth=1.3, zorder=3, clip_on=False,
+        label="one trained network (100 trials)",
+    )  # fmt: skip
+    axes[0].legend(loc="upper right", frameon=False, fontsize=9.5, handletextpad=0.2)
+    figure.text(0.01, 0.01, "Simulation. Lower is better.", color=MUTED, fontsize=9.5)
+    figure.tight_layout(rect=(0, 0.04, 1, 1))
     figure.savefig(path, facecolor="white")
     plt.close(figure)
-
-
-def _pooled(row: dict, rate: str) -> float:
-    return {
-        "collision": row["rates"]["collision"],
-        "late_stop": row["late_stop_rate"] or 0.0,
-    }[rate]
 
 
 def draw_robustness(summary: dict, path: str | Path) -> None:
@@ -152,14 +149,15 @@ def draw_robustness(summary: dict, path: str | Path) -> None:
             label=NAMES[arch],
             zorder=3,
         )
-    ax.axvline(100 / 3, color=MUTED, linewidth=1.5, linestyle=(0, (6, 4)))
-    ax.text(100 / 3 + 0.8, rows[0] + 0.42, "guessing: 33%", color=MUTED, fontsize=9.5)
     ax.set_yticks(rows, [c.capitalize() for c in conditions], color=INK)
-    ax.set_xlim(20, 102)
+    lowest = min(c["min"] for m in summary["models"].values() for c in m["robustness"].values())
+    ax.set_xlim(10 * int(10 * lowest) - 1, 100)
     ax.set_ylim(-0.6, len(conditions) - 0.3)
     ax.set_xlabel("Accuracy on 300 simulated test images, %", color=MUTED)
     ax.legend(loc="lower center", bbox_to_anchor=(0.42, 1.0), ncol=3, frameon=False)
-    note = "Dots: mean of 3 training seeds. Lines: lowest to highest seed."
+    note = (
+        "Dots: mean of 3 trained networks. Lines: lowest to highest. The axis does not start at 0."
+    )
     figure.text(0.01, 0.01, note, color=MUTED, fontsize=9.5)
     figure.tight_layout(rect=(0, 0.03, 1, 1))
     figure.savefig(path, facecolor="white")

@@ -101,7 +101,10 @@ def wilson(share: float, n: int, z: float = 1.96) -> list[float]:
 
 
 def change_intervals(before: list[dict], after: list[dict], samples: int = 2000) -> dict:
-    """Change in each rate, with a 95% bootstrap interval over the shared layouts and seeds."""
+    """Change in each rate, with a 95% bootstrap interval over the shared layouts.
+
+    With only 3 trained networks, it cannot show how much another training run would change.
+    """
     assert [r["layout"] for r in before] == [r["layout"] for r in after]
     return {
         name: {
@@ -369,6 +372,7 @@ class Benchmark:
                 "mean": round(float(np.mean(values)), 4),
                 "min": round(min(values), 4),
                 "max": round(max(values), 4),
+                "values": [round(v, 4) for v in values],  # one per training seed
             }
 
         training, classes, runs = self.training(), self.classification(), self.driving()
@@ -386,7 +390,8 @@ class Benchmark:
             }
         steps = [f"{BASELINE}_dropout", BASELINE, newer, f"{newer}_careful"]
         result = {
-            "note": "Computer-generated images and simulated driving, added in 2026.",
+            "note": "Computer-generated images and simulated driving, added in 2026. The intervals "
+            "cover the choice of layouts, not the chance differences between trained networks.",
             "seeds": self.seeds,
             "test_images": 3 * self.settings["test_scenes"],
             "layouts_per_condition": n * len(self.seeds),
